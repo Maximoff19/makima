@@ -78,12 +78,6 @@ extension Color {
         isDarkMode ? chatBackgroundDark : chatBackgroundLight
     }
 
-    /// Respects the "pure black background" preference.
-    static func chatBackground(isDarkMode: Bool, pureBlack: Bool) -> Color {
-        if pureBlack { return chatBackgroundDark }
-        return isDarkMode ? chatBackgroundDark : chatBackgroundLight
-    }
-
     static func sidebarBackground(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark ? sidebarBackgroundDark : sidebarBackgroundLight
     }

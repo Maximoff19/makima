@@ -51,11 +51,6 @@ class SettingsManager: ObservableObject {
         didSet { UserDefaults.standard.set(accentHex, forKey: "makima.accentHex") }
     }
 
-    /// Pure black chat canvas rather than the usual #121212 grouped grey.
-    @Published var pureBlackBackground: Bool {
-        didSet { UserDefaults.standard.set(pureBlackBackground, forKey: "makima.pureBlackBackground") }
-    }
-
     @Published var orbCaptionsEnabled: Bool {
         didSet { UserDefaults.standard.set(orbCaptionsEnabled, forKey: "makima.orbCaptions") }
     }
@@ -116,9 +111,6 @@ class SettingsManager: ObservableObject {
         self.isMuted = UserDefaults.standard.bool(forKey: "voiceMuted")
         self.speechSpeed = UserDefaults.standard.object(forKey: "speechSpeed") as? Double ?? 1.0
         self.accentHex = UserDefaults.standard.string(forKey: "makima.accentHex") ?? "FF3B30"
-        // Defaults to false so a fresh install respects the system appearance
-        // instead of forcing a black canvas (and a black top bar) on the user.
-        self.pureBlackBackground = UserDefaults.standard.object(forKey: "makima.pureBlackBackground") as? Bool ?? false
         self.orbCaptionsEnabled = UserDefaults.standard.object(forKey: "makima.orbCaptions") as? Bool ?? true
         self.backgroundAudioEnabled = UserDefaults.standard.object(forKey: "makima.backgroundAudio") as? Bool ?? true
         self.fastMode = UserDefaults.standard.object(forKey: "makima.fastMode") as? Bool ?? false

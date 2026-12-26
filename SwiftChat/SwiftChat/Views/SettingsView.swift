@@ -32,7 +32,6 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         Section {
-            Toggle("Fondo totalmente negro", isOn: $settings.pureBlackBackground)
             Toggle("Texto junto al orbe", isOn: $settings.orbCaptionsEnabled)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -93,11 +92,11 @@ struct SettingsView: View {
             Toggle("Continuar en segundo plano", isOn: $settings.backgroundAudioEnabled)
             Toggle("Modo rápido (sin búsqueda web)", isOn: $settings.fastMode)
             Toggle("Modelo ligero (respuesta más rápida)", isOn: $settings.lightweightModelMode)
-            Toggle("Modo Super (OpenCode)", isOn: $settings.superModeEnabled)
+            Toggle("Modo Super (Claude Opus)", isOn: $settings.superModeEnabled)
         } header: {
             Text("Comportamiento")
         } footer: {
-            Text("El modo rápido omite la búsqueda web. El modelo ligero usa un modelo local más pequeño. El modo Super usa OpenCode en un espacio aislado del VPS; el modelo ligero y Super son excluyentes.")
+            Text("El modo rápido omite la búsqueda web. El modelo ligero usa Claude Haiku. El modo Super usa Claude Opus en un espacio aislado del VPS; el modelo ligero y Super son excluyentes.")
         }
     }
 
@@ -105,14 +104,15 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Modelo", value: "Qwen2.5-VL 7B · Q4_K_M")
-            LabeledContent("Fast", value: "Qwen2.5 7B · Q4_K_M")
-            LabeledContent("Voz", value: "Kokoro (ef_dora)")
+            LabeledContent("Modelo", value: "Claude Sonnet")
+            LabeledContent("Fast", value: "Claude Haiku")
+            LabeledContent("Llamadas", value: "Claude Haiku")
+            LabeledContent("Dictado", value: "Apple, en el iPhone")
             LabeledContent("Memoria", value: "Engram")
         } header: {
             Text("Motor")
         } footer: {
-            Text("Normal procesa texto e imágenes con Qwen2.5-VL. Fast usa Qwen2.5 para texto. Ambos modelos locales utilizan Q4_K_M; Super usa OpenCode.")
+            Text("Todos los modos usan Claude Code en tu VPS: Normal con Sonnet, Fast con Haiku y Super con Opus. Las llamadas siempre usan Haiku.")
         }
     }
 }

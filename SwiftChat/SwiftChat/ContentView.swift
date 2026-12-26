@@ -16,8 +16,6 @@ struct ContentView: View {
     @State private var hostInput = ""
     @State private var setupError = ""
     @State private var isShowingLaunchIntro = true
-    @State private var agenda = AgendaStore.shared
-    @State private var selectedSection = WorkspaceSection.chat
     @Environment(\.scenePhase) private var scenePhase
 
     private var needsAPIKey: Bool {
@@ -27,7 +25,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            ChatContainer(selectedSection: $selectedSection, agenda: agenda)
+            ChatContainer()
                 .environmentObject(viewModel)
 
             if isShowingLaunchIntro {
@@ -43,20 +41,8 @@ struct ContentView: View {
             viewModel.responseSceneChanged(scenePhase)
             guard scenePhase == .active else { return }
             await ChatArchive.retryDeletions()
-            await agenda.reconcileNotifications()
-            while !Task.isCancelled {
-                await refreshAgenda()
-                do { try await Task.sleep(for: .seconds(60)) } catch { return }
-            }
-        }
-        .onChange(of: viewModel.isLoading) {
-            if !viewModel.isLoading { Task { await refreshAgenda() } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .agendaReminderOpened)) { _ in
-            Task { await refreshAgenda() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .responseReminderOpened)) { _ in
-            selectedSection = .chat
             viewModel.openResponseReminderIfNeeded()
         }
         .alert("Connect to Makima", isPresented: $showAPIKeyPrompt) {
@@ -87,18 +73,6 @@ struct ContentView: View {
             .alert("Connection setup failed", isPresented: Binding(get: { !setupError.isEmpty }, set: { if !$0 { setupError = "" } })) {
                 Button("Retry") { showAPIKeyPrompt = true }
             } message: { Text(setupError) }
-    }
-
-    @MainActor
-    private func refreshAgenda() async {
-        await agenda.refresh()
-        let opened = UserDefaults.standard.string(forKey: "agenda.openReminderID")
-        guard !viewModel.chats.contains(where: { $0.hasActiveStream }) else { return }
-        viewModel.receiveAgendaReminders(agenda.dueReminders(), openReminderID: opened)
-        if opened != nil {
-            selectedSection = .chat
-            UserDefaults.standard.removeObject(forKey: "agenda.openReminderID")
-        }
     }
 
     private func prepareConnectionPrompt() {

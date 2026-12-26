@@ -13,11 +13,12 @@ import UserNotifications
 struct SwiftChatApp: App {
     init() {
         MainActor.assumeIsolated {
-            UNUserNotificationCenter.current().delegate = AgendaNotificationDelegate.shared
+            UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
             // Ask for camera and mic up front, then keep audio alive in background.
             PermissionPrimer.requestEssentialsIfNeeded()
             // Lets Makima notify the user when a streamed answer finishes.
             NotificationService.requestAuthorization()
+            NotificationService.removeLegacyAgendaReminders()
             BackgroundAudioController.shared.refresh()
         }
     }

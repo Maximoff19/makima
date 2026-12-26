@@ -19,7 +19,7 @@ enum SuperModel {
 enum FastModelChoice: Hashable {
     /// The main model (`MAKIMA_MODEL`). Default.
     case standard
-    /// The text-only model (`MAKIMA_FAST_MODEL`), Qwen2.5 7B Q4_K_M.
+    /// The text-only model (`MAKIMA_FAST_MODEL`), Claude Haiku by default.
     case lightweight
     case superMode
 }

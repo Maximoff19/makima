@@ -135,15 +135,14 @@ struct MessageView: View {
 
                         if !message.content.isEmpty {
                             if shouldRevealWithVoice {
-                                StreamingWordRevealView(content: message.content)
+                                StreamingWordRevealView(content: ChartMarkdown.hidingCharts(in: message.content))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else if !message.contentChunks.isEmpty {
                                 ChunkedContentView(chunks: message.contentChunks, isDarkMode: isDarkMode, isStreaming: isLoading && isLastMessage)
                                     .equatable()
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else {
-                                LaTeXMarkdownView(content: message.content, isDarkMode: isDarkMode, isStreaming: false)
-                                    .equatable()
+                                AnswerView(content: message.content, isDarkMode: isDarkMode)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .transaction { transaction in
                                         transaction.animation = nil
@@ -182,7 +181,7 @@ struct MessageView: View {
                     if isEditMode {
                         UserMessageEditView(
                             content: $editedContent,
-                            isDarkMode: isDarkMode,
+                            isDarkMode: false,
                             onSave: {
                                 viewModel.editMessage(at: messageIndex, newContent: editedContent)
                                 isEditMode = false
@@ -193,7 +192,7 @@ struct MessageView: View {
                             }
                         )
                     } else {
-                        LongMessageAttachmentView(message: message, isDarkMode: isDarkMode) {
+                        LongMessageAttachmentView(message: message, isDarkMode: false) {
                             showLongMessageSheet = true
                         }
                     }
@@ -204,7 +203,7 @@ struct MessageView: View {
                         if isEditMode {
                             UserMessageEditView(
                                 content: $editedContent,
-                                isDarkMode: isDarkMode,
+                                isDarkMode: false,
                                 onSave: {
                                     viewModel.editMessage(at: messageIndex, newContent: editedContent)
                                     isEditMode = false
@@ -215,7 +214,7 @@ struct MessageView: View {
                                 }
                             )
                         } else {
-                            AdaptiveMarkdownText(content: message.content, isDarkMode: isDarkMode)
+                            AdaptiveMarkdownText(content: message.content, isDarkMode: false)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 4) {
@@ -235,7 +234,7 @@ struct MessageView: View {
                             }
 
                             if shouldRevealWithVoice {
-                                StreamingWordRevealView(content: message.content)
+                                StreamingWordRevealView(content: ChartMarkdown.hidingCharts(in: message.content))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else if !message.contentChunks.isEmpty {
                                 ChunkedContentView(chunks: message.contentChunks, isDarkMode: isDarkMode, isStreaming: isLoading && isLastMessage)
@@ -246,11 +245,10 @@ struct MessageView: View {
                                 // through. Reveal plain text word by word with each word
                                 // resolving out of a blur; the markdown view takes over once
                                 // the message settles so formatting is never lost.
-                                StreamingWordRevealView(content: message.content)
+                                StreamingWordRevealView(content: ChartMarkdown.hidingCharts(in: message.content))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else {
-                                LaTeXMarkdownView(content: message.content, isDarkMode: isDarkMode, isStreaming: false)
-                                    .equatable()
+                                AnswerView(content: message.content, isDarkMode: isDarkMode)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
@@ -327,15 +325,10 @@ struct MessageView: View {
                 .padding(.horizontal, message.role == .user && !message.content.isEmpty ? 12 : 0)
                 .background {
                     if message.role == .user && !message.content.isEmpty {
-                        if #available(iOS 26, *) {
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(.thickMaterial)
-                        } else {
-                            Color.userMessageBackground(isDarkMode: isDarkMode)
-                        }
+                        Color.white
                     }
                 }
-                .cornerRadius(16)
+                .cornerRadius(18)
                 .modifier(MessageBubbleModifier(isUserMessage: message.role == .user))
                 .contextMenu {
                     if message.role == .user && !message.content.isEmpty {
@@ -1243,6 +1236,12 @@ struct ChunkView: View, Equatable {
     var body: some View {
         if chunk.type == .table && isStreaming {
             GeneratingTableView(isDarkMode: isDarkMode)
+        } else if chunk.content.contains("```chart") {
+            if chunk.isComplete || !isStreaming {
+                AnswerView(content: chunk.content, isDarkMode: isDarkMode)
+            } else {
+                ChartBlockView(json: "", closed: false)
+            }
         } else {
             LaTeXMarkdownView(
                 content: chunk.content,

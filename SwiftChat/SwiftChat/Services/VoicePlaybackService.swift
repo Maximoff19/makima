@@ -12,6 +12,11 @@ final class VoicePlaybackService: NSObject, ObservableObject, AVSpeechSynthesize
     @Published private(set) var isUtteranceActive = false
     @Published private(set) var spokenWordCount = 0
 
+    /// While a voice call is running, this service must not speak nor touch the audio session.
+    var isSuspended = false {
+        willSet { if newValue { stop() } }
+    }
+
     private let synthesizer = AVSpeechSynthesizer()
     private var queue: [String] = []
     private var buffer = ""
@@ -21,7 +26,7 @@ final class VoicePlaybackService: NSObject, ObservableObject, AVSpeechSynthesize
     private var progressByUtterance: [ObjectIdentifier: UtteranceProgress] = [:]
 
     private var isVoiceAllowed: Bool {
-        SettingsManager.shared.voiceModeEnabled
+        !isSuspended && SettingsManager.shared.voiceModeEnabled
             && SettingsManager.shared.autoPlayResponses
             && !SettingsManager.shared.isMuted
     }
@@ -34,6 +39,7 @@ final class VoicePlaybackService: NSObject, ObservableObject, AVSpeechSynthesize
     // MARK: - Control
 
     func stop() {
+        guard !isSuspended else { return }
         streamOpen = false
         queue.removeAll()
         buffer = ""

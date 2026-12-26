@@ -14,6 +14,7 @@ struct ChatListView: View {
     @ObservedObject var viewModel: SwiftChat.ChatViewModel
     @ObservedObject private var settings = SettingsManager.shared
     @Binding var messageText: String
+    let onCall: () -> Void
 
     @State private var isAtBottom = true
     @State private var userHasScrolled = false
@@ -30,16 +31,24 @@ struct ChatListView: View {
     }
 
     var body: some View {
-        MessageScrollView(
-            archivedMessagesStartIndex: archivedMessagesStartIndex,
-            isDarkMode: isDarkMode,
-            isLoading: isLoading,
-            viewModel: viewModel,
-            isAtBottom: $isAtBottom,
-            userHasScrolled: $userHasScrolled,
-            scrollTrigger: scrollTrigger,
-            tableOpacity: $tableOpacity
-        )
+        // A stable container: the input bar must not be rebuilt when the first message
+        // replaces the empty state.
+        ZStack {
+            if messages.isEmpty {
+                WelcomeView()
+            } else {
+                MessageScrollView(
+                    archivedMessagesStartIndex: archivedMessagesStartIndex,
+                    isDarkMode: isDarkMode,
+                    isLoading: isLoading,
+                    viewModel: viewModel,
+                    isAtBottom: $isAtBottom,
+                    userHasScrolled: $userHasScrolled,
+                    scrollTrigger: scrollTrigger,
+                    tableOpacity: $tableOpacity
+                )
+            }
+        }
         .softTopEdge()
         .opacity(tableOpacity)
         .overlay(alignment: .bottom) {
@@ -51,12 +60,12 @@ struct ChatListView: View {
                 }) {
                     ZStack {
                         Circle()
-                            .fill(SettingsManager.shared.accentColor)
+                            .fill(.white)
 
                         Image(systemName: "arrow.down")
                             .symbolRenderingMode(.monochrome)
                             .font(.system(size: 15, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.black)
                     }
                     // No shadow here. A glow drawn in the accent colour bled sideways into a
                     // red streak across the message list; the flat disc reads clearly on its own.
@@ -68,13 +77,13 @@ struct ChatListView: View {
                 .transition(.opacity)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // Messages scroll underneath the floating input and fade out softly.
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             MessageInputView(
                 messageText: $messageText,
-                viewModel: viewModel
+                viewModel: viewModel,
+                onCall: onCall
             )
-            .environmentObject(viewModel)
-            .padding(.bottom, 10)
             .if(UIDevice.current.userInterfaceIdiom == .pad) { view in
                 HStack {
                     Spacer()

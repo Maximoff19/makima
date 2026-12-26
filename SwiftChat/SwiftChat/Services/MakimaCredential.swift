@@ -4,7 +4,13 @@ import Security
 enum MakimaCredential {
     private static let account = "makima-gateway"
 
+    /// Set once by `devicectl` when installing from the Mac, so the token never ships in the app bundle.
+    private static let provisioningKey = "MAKIMA_PROVISION_TOKEN"
+
     static func load() -> String? {
+        if let token = ProcessInfo.processInfo.environment[provisioningKey], token.count >= 32, save(token) {
+            return token
+        }
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account,
                                     kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var result: CFTypeRef?

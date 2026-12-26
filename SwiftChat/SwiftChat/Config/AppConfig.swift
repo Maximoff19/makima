@@ -71,7 +71,7 @@ class AppConfig: ObservableObject {
     /// Override this to change available models
     private func setupDefaultModels() {
         availableModels = [
-            // Normal Makima uses Qwen2.5-VL directly; send real input_image parts.
+            // Claude reads images directly; send real input_image parts.
             ModelType(id: "makima", displayName: "Makima", fullName: "Makima", iconName: "waveform", isMultimodal: true),
         ]
     }

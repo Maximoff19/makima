@@ -2,6 +2,29 @@ import Foundation
 import UIKit
 import UserNotifications
 
+extension Notification.Name {
+    static let responseReminderOpened = Notification.Name("makima.response.reminder.opened")
+}
+
+/// Retained by the app; tapping a notification brings its chat into view.
+final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationDelegate()
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse) async {
+        guard let chatID = response.notification.request.content.userInfo["response_chat_id"] as? String else { return }
+        await MainActor.run {
+            UserDefaults.standard.set(chatID, forKey: "makima.openResponseChatID")
+            NotificationCenter.default.post(name: .responseReminderOpened, object: nil)
+        }
+    }
+}
+
 /// Posts a local notification when Makima finishes answering.
 ///
 /// The user usually leaves the app while a response streams, so without this the
@@ -18,6 +41,15 @@ enum NotificationService {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             guard granted else { return }
             registerCategories()
+        }
+    }
+
+    /// Earlier versions scheduled calendar and to-do reminders; nothing in the app manages them now.
+    static func removeLegacyAgendaReminders() {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("makima.agenda.") }
+            center.removePendingNotificationRequests(withIdentifiers: old)
         }
     }
 

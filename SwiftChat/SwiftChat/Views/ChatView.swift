@@ -6,59 +6,39 @@
 //  Copyright © 2026 Sacha Servan-Schreiber. All rights reserved.
 //
 
-
 import SwiftUI
-import SafeSFSymbols
-
 
 // MARK: - ChatContainer
 
-/// The primary SwiftUI container that holds the main chat interface and sidebar navigation.
+/// The chat on a black canvas, with the history drawer floating over it.
 struct ChatContainer: View {
-    @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject private var viewModel: SwiftChat.ChatViewModel
-    @Binding var selectedSection: WorkspaceSection
-    let agenda: AgendaStore
 
-    @State private var isSidebarOpen = UIDevice.current.userInterfaceIdiom == .pad
-    @State private var isShowingSettings: Bool = false
+    @State private var isShowingHistory = false
+    @State private var isSearchingChats = false
+    @State private var searchText = ""
+    @FocusState private var isSearchFocused: Bool
+    @State private var isShowingSettings = false
+    @State private var isCalling = false
     @State private var messageText = ""
-    @State private var calendarDate = Date.now
-    @State private var showCompletedTasks = false
-
-    private let sidebarWidth: CGFloat = 300
-
-    private var usesDarkChatAppearance: Bool {
-        colorScheme == .dark || settings.pureBlackBackground
-    }
-
-    private var toolbarContentColor: Color {
-        usesDarkChatAppearance ? .white : .black
-    }
 
     var body: some View {
-        NavigationStack {
-            mainContent
-        }
-        .tint(settings.accentColor)
-        .preferredColorScheme(selectedSection == .chat ? nil : .dark)
-        // Mirrors SettingsView so the chat title and toolbar render identically
-        // to the settings sheet. Forcing the scheme is what makes the top bar match;
-        // the side effect is that the "pure black background" toggle no longer has
-        // a visible effect, because the app is always dark.
-      
-        .environmentObject(viewModel)
-        .onAppear {
-            isSidebarOpen = false
-        }
-        .onChange(of: selectedSection) {
-            isSidebarOpen = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) {
-                isSidebarOpen = false
+        ZStack(alignment: .leading) {
+            NavigationStack {
+                chatArea
+                    .navigationTitle(chatTitle)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .toolbar { toolbarContent }
             }
+            .blur(radius: isShowingHistory ? 14 : 0)
+
+            if isShowingHistory { drawer }
         }
+        .tint(.white)
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $isShowingSettings) { SettingsView() }
+        .fullScreenCover(isPresented: $isCalling) { VoiceCallView() }
         .fullScreenCover(isPresented: $viewModel.showImageViewer) {
             ImageViewerOverlay(
                 images: viewModel.imageViewerImages,
@@ -66,282 +46,189 @@ struct ChatContainer: View {
                 onDismiss: { viewModel.showImageViewer = false }
             )
         }
-    }
-
-    /// Negro puro cuando el usuario lo pide; si no, el gris de fondo agrupado de iOS.
-    private var chatCanvas: Color {
-        Color.chatBackground(isDarkMode: colorScheme == .dark, pureBlack: settings.pureBlackBackground)
-    }
-
-    private var settings: SettingsManager { .shared }
-
-    /// Strength of the bottom red light, driven by the accent colour choice.
-    private var glowIntensity: Double { isSidebarOpen ? 0.45 : 1.0 }
-
-    /// The main content layout including chat area and sidebar
-    private var mainContent: some View {
-        Group {
-            if UIDevice.current.userInterfaceIdiom == .pad {
-                GeometryReader { geometry in
-                    HStack(spacing: 0) {
-                        if isSidebarOpen {
-                            sidebar
-                                .frame(width: sidebarWidth)
-                                .transition(.move(edge: .leading))
-                        }
-                        workspaceArea
-                            .frame(width: isSidebarOpen ? geometry.size.width - sidebarWidth : geometry.size.width)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.3), value: isSidebarOpen)
-            } else {
-                GeometryReader { geometry in
-                    let panelWidth = min(sidebarWidth, geometry.size.width * 0.82)
-                    ZStack(alignment: .leading) {
-                        // Keep the sidebar mounted so opening it never rebuilds the
-                        // chat list during the animation. Only its transform changes.
-                        sidebar
-                            .frame(width: panelWidth)
-                            .offset(x: isSidebarOpen ? 0 : -panelWidth)
-                            .allowsHitTesting(isSidebarOpen)
-                            .accessibilityHidden(!isSidebarOpen)
-
-                        // Keep the chat at its full width while moving it aside.
-                        // Shrinking it in an HStack makes both views clip on phones.
-                        workspaceArea
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .clipShape(.rect(cornerRadius: isSidebarOpen ? 28 : 0))
-                            .offset(x: isSidebarOpen ? panelWidth : 0)
-                            .allowsHitTesting(!isSidebarOpen)
-                            // Dim instead of blur. A blur on this subtree re-filters the whole
-                            // message list on the GPU every frame of the slide, which is what
-                            // made opening/closing the sidebar drop frames. Animating the alpha
-                            // of one flat colour costs nothing.
-                            .overlay {
-                                Color.black
-                                    .opacity(isSidebarOpen ? 0.22 : 0)
-                                    .allowsHitTesting(false)
-                            }
-                    }
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
-                    .clipped()
-                }
-                .animation(.spring(response: 0.36, dampingFraction: 0.86), value: isSidebarOpen)
-            }
-        }
-        //.softTopEdge()
-        .navigationTitle(isSidebarOpen ? "" : selectedSection == .chat ? (viewModel.currentChat?.title ?? "Makima") : selectedSection.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .ignoresSafeArea(.container, edges: [.top, .bottom])
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .toolbarBackground(.hidden, for: .navigationBar)
-
-        .tint(settings.accentColor)
-        .sheet(isPresented: $isShowingSettings) {
-            SettingsView()
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: toggleSidebar) {
-                    MenuToXButton(isX: isSidebarOpen)
-                        .frame(width: 24, height: 24)
-                        .foregroundStyle(.white)
-                }
-                .accessibilityLabel(isSidebarOpen ? "Close sidebar" : "Open sidebar")
-            }
-            // New chat and settings live in the chat view itself, not only inside the sidebar,
-            // so they stay reachable when the sidebar is closed.
-            //
-            // This UIKit build wraps trailing toolbar items in one glass pill, and that grouping
-            // is not something two ToolbarItems can opt out of: they still land in the same
-            // capsule. `ToolbarSpacer` is the supported way to break that pill, putting the two
-            // actions in their own separate glass groups with a gap between them.
-            if #available(iOS 26.0, *), !isSidebarOpen, selectedSection == .chat {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: createNewChat) {
-                        Image(systemName: SafeSFSymbol.plus.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("New chat")
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: showSettings) {
-                        Image(systemName: SafeSFSymbol.gearshape.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("Settings")
-                }
-            } else if !isSidebarOpen && selectedSection == .chat {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: createNewChat) {
-                        Image(systemName: SafeSFSymbol.plus.name)
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("New chat")
-
-                    Button(action: showSettings) {
-                        Image(systemName: SafeSFSymbol.gearshape.name)
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("Settings")
-                }
-            }
-        }
-        .gesture(
-            UIDevice.current.userInterfaceIdiom == .phone ?
-            DragGesture()
-                .onEnded { gesture in
-                    let threshold: CGFloat = 100
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
-                        if isSidebarOpen {
-                            if gesture.translation.width < -threshold {
-                                isSidebarOpen = false
-                            }
-                        } else {
-                            if gesture.translation.width > threshold {
-                                isSidebarOpen = true
-                                dismissKeyboard()
-                            }
-                        }
-                    }
-                } : nil
-        )
-    }
-
-    private var sidebar: some View {
-        ChatSidebar(isOpen: $isSidebarOpen, viewModel: viewModel,
-                    onNewChat: createNewChat, onSettings: showSettings,
-                    selectedSection: selectedSection, onSelectSection: selectSection)
-            // Keep the sidebar in the same full-screen coordinate space for every
-            // workspace section so its brand header never jumps vertically.
-            .ignoresSafeArea()
-    }
-
-    @ViewBuilder
-    private var workspaceArea: some View {
-        switch selectedSection {
-        case .chat: chatArea
-        case .calendar:
-            AgendaCalendarView(
-                store: agenda,
-                selectedDate: $calendarDate,
-                isSidebarOpen: isSidebarOpen
-            )
-        case .todo:
-            AgendaTodoView(
-                store: agenda,
-                showCompleted: $showCompletedTasks,
-                isSidebarOpen: isSidebarOpen
-            )
+        // A tapped "reply finished" notification opens its chat.
+        .onReceive(NotificationCenter.default.publisher(for: .responseReminderOpened)) { _ in
+            setHistory(false)
         }
     }
 
-    private func selectSection(_ section: WorkspaceSection) {
-        dismissKeyboard()
-        selectedSection = section
-        withAnimation(.easeOut(duration: 0.2)) { isSidebarOpen = false }
+    private var chatTitle: String {
+        guard let chat = viewModel.currentChat, !chat.isBlankChat, chat.title != Chat.placeholderTitle else { return "" }
+        return chat.title
     }
 
     private var chatArea: some View {
-        ZStack(alignment: .bottom) {
-            chatCanvas
-
-            // Ambient lamp light is part of the canvas and remains behind the input.
-            BottomGlow(intensity: glowIntensity, isThinking: viewModel.isLoading)
-
+        ZStack {
+            Color.black.ignoresSafeArea()
+            // Ambient light rising from the bottom edge, behind the chat and the input.
+            BottomGlow(intensity: 0.8, isThinking: viewModel.isLoading)
             ChatListView(
-                isDarkMode: usesDarkChatAppearance,
+                isDarkMode: true,
                 isLoading: viewModel.isLoading,
                 viewModel: viewModel,
-                messageText: $messageText
+                messageText: $messageText,
+                onCall: {
+                    dismissKeyboard()
+                    isCalling = true
+                }
             )
         }
-        
         .onChange(of: viewModel.isLoading) { wasLoading, isLoading in
-            if wasLoading && !isLoading {
-                // Voice is driven by the streaming feed inside ChatViewModel, so there is
-                // nothing to speak here: the utterance is already queued sentence by
-                // sentence as the text arrived. Only a cancelled turn needs a hard stop.
-                if viewModel.lastGenerationCancelled {
-                    VoicePlaybackService.shared.stop()
+            // Voice follows the streaming feed; only a cancelled turn needs a hard stop.
+            if wasLoading && !isLoading && viewModel.lastGenerationCancelled {
+                VoicePlaybackService.shared.stop()
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button { setHistory(true) } label: {
+                Image("makima-eye")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 32)
+            }
+            .opacity(isShowingHistory ? 0 : 1)
+            .accessibilityLabel("Open sidebar")
+        }
+        // Plain icon: no Liquid Glass capsule behind the brand mark.
+        .sharedBackgroundVisibility(.hidden)
+        // Hidden while the drawer is open: the drawer has its own new-chat button.
+        ToolbarItem(placement: .topBarTrailing) {
+            if !isShowingHistory {
+                Button(action: createNewChat) { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("New chat")
+            }
+        }
+    }
+
+    // MARK: - History drawer
+
+    @ViewBuilder
+    private var drawer: some View {
+        // Invisible tap target: tapping outside the drawer closes it.
+        Color.black.opacity(0.001)
+            .ignoresSafeArea()
+            .onTapGesture { setHistory(false) }
+            .zIndex(1)
+
+        ChatHistoryView(viewModel: viewModel, onClose: { setHistory(false) }, searchText: searchText)
+            .frame(maxWidth: 360)
+            // zIndex keeps the view on top while it slides away.
+            .transition(.move(edge: .leading).combined(with: .opacity))
+            .zIndex(2)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30).onEnded { value in
+                    // Clearly horizontal and off the rows' own swipe distance.
+                    if value.translation.width < -160, abs(value.translation.height) < 60 { setHistory(false) }
+                }
+            )
+
+        historyControls
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .zIndex(3)
+    }
+
+    private var historyControls: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                if isSearchingChats {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").opacity(0.7)
+                        TextField("", text: $searchText, prompt: Text("Buscar chats").foregroundStyle(.white.opacity(0.5)))
+                            .focused($isSearchFocused)
+                            .submitLabel(.search)
+                            .autocorrectionDisabled()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .frame(height: 56)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+
+                    glassButton("xmark", label: "Cerrar búsqueda") { setSearching(false) }
+                } else {
+                    glassButton("gearshape", label: "Settings") { isShowingSettings = true }
+                    Spacer()
+                    glassButton("magnifyingglass", label: "Buscar chats") { setSearching(true) }
+                    glassButton("square.and.pencil", label: "New chat") {
+                        createNewChat()
+                        setHistory(false)
+                    }
                 }
             }
         }
+    }
+
+    private func glassButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel(label)
     }
 
     // MARK: - Actions
 
     private func createNewChat() {
-        selectedSection = .chat
-        viewModel.createNewChat()
+        viewModel.createNewChat(focusInput: false)
         messageText = ""
-        isSidebarOpen = false
     }
 
-    private func showSettings() {
-        isShowingSettings = true
-    }
-
-    private func toggleSidebar() {
-        withAnimation {
-            isSidebarOpen.toggle()
-            if isSidebarOpen { dismissKeyboard() }
+    private func setSearching(_ active: Bool) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { isSearchingChats = active }
+        if active {
+            DispatchQueue.main.async { isSearchFocused = true }
+        } else {
+            searchText = ""
+            isSearchFocused = false
         }
+    }
+
+    private func setHistory(_ visible: Bool) {
+        if visible { dismissKeyboard() }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { isShowingHistory = visible }
+        if !visible { setSearching(false) }
     }
 
     private func dismissKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
-
 }
 
 // MARK: - WelcomeView
 
 struct WelcomeView: View {
-    let isDarkMode: Bool
-
     var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 16) {
-                Text("Háblale a Makima")
-                    .font(.title)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(isDarkMode ? .white : .black)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.horizontal, 32)
+        VStack(spacing: 12) {
+            Image("makima-eye")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 230)
+                .accessibilityHidden(true)
+            Text("Háblale a")
+                .font(.system(size: 15))
+            Text("Makima")
+                .font(.system(size: 34, weight: .bold))
         }
-        .padding(.top, 24)
-        .padding(.bottom, 4)
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
     }
 }
 
 // MARK: - Helper Views
-
-/// Animated button that transforms between a menu icon and an X
-struct MenuToXButton: View {
-    let isX: Bool
-
-    var body: some View {
-        ZStack {
-            Rectangle()
-                .frame(width: 18, height: 2)
-                .rotationEffect(.degrees(isX ? 45 : 0))
-                .offset(y: isX ? 0 : -6)
-            Rectangle()
-                .frame(width: 18, height: 2)
-                .opacity(isX ? 0 : 1)
-            Rectangle()
-                .frame(width: 18, height: 2)
-                .rotationEffect(.degrees(isX ? -45 : 0))
-                .offset(y: isX ? 0 : 6)
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isX)
-    }
-}
 
 /// A shape for custom corner rounding
 struct RoundedCorner: Shape {

@@ -25,7 +25,8 @@ struct ChatQueryBuilder {
         turnId: String? = nil,
         stream: Bool = true,
         webSearchEnabled: Bool = false,
-        isMultimodal: Bool = false
+        isMultimodal: Bool = false,
+        isVoiceCall: Bool = false
     ) -> CreateModelResponseQuery {
 
         let fullPrompt = rules.isEmpty ? systemPrompt : systemPrompt + "\n\n" + rules
@@ -103,6 +104,7 @@ struct ChatQueryBuilder {
             "timezone": TimeZone.current.identifier,
         ]
         if let turnId { metadata["turn_id"] = turnId }
+        if isVoiceCall { metadata["mode"] = "call" }
 
         return CreateModelResponseQuery(
             input: .inputItemList(inputItems),

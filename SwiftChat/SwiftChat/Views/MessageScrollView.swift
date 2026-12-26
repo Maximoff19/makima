@@ -56,13 +56,6 @@ struct MessageScrollView: View {
                     // messages themselves still render lazily.
                     VStack(spacing: 0) {
                         LazyVStack(spacing: 0) {
-                            if messages.isEmpty {
-                                WelcomeView(isDarkMode: isDarkMode)
-                                    .padding(.vertical, 16)
-                                    .padding(.horizontal, UIDevice.current.userInterfaceIdiom == .pad ? 100 : 0)
-                                    .frame(maxWidth: 900)
-                                    .frame(maxWidth: .infinity)
-                            } else {
                                 ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                                     if let wrapper = store.wrapper(
                                         for: message,
@@ -76,7 +69,6 @@ struct MessageScrollView: View {
                                             .id(message.id)
                                     }
                                 }
-                            }
                         }
 
                         bottomMarker

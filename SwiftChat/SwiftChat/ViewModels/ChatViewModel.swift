@@ -259,39 +259,41 @@ class ChatViewModel: ObservableObject {
 
     // MARK: - Message Sending
 
-    /// Check-ins are assistant messages, not user turns or implementation checklist entries.
-    func receiveAgendaReminders(_ reminders: [AgendaReminder], openReminderID: String? = nil) {
-        guard !chats.contains(where: { $0.hasActiveStream }) else { return }
-        var delivered = Set(UserDefaults.standard.stringArray(forKey: "agenda.deliveredReminderIDs") ?? [])
-        var changed = false
-        var chatToOpen: String?
-        for reminder in reminders {
-            let messageID = "agenda-\(reminder.id)"
-            let existing = chats.first { $0.messages.contains(where: { $0.id == messageID }) }
-            if reminder.id == openReminderID, let existing { chatToOpen = existing.id }
-            guard !delivered.contains(reminder.id), existing == nil else { continue }
-            let targetID = reminder.chatID.flatMap { id in
-                chats.first(where: { $0.id == id && !$0.isTemporary })?.id
-            } ?? "makima-personal-agenda"
-            if !chats.contains(where: { $0.id == targetID }) {
-                chats.insert(Chat.create(id: targetID, title: "Makima check-ins", titleState: .manual), at: 0)
+    /// True during a voice call: replies come from Haiku, short and ready to be read aloud.
+    private(set) var isInCall = false
+
+    func callStarted() {
+        // The call owns the audio session and speaks for itself.
+        VoicePlaybackService.shared.isSuspended = true
+        isInCall = true
+    }
+
+    func callEnded() {
+        isInCall = false
+        VoicePlaybackService.shared.isSuspended = false
+        BackgroundAudioController.shared.refresh()
+        // An answer still on its way is handed over as if the app had just left the screen.
+        if UIApplication.shared.applicationState == .background { responseSceneChanged(.background) }
+    }
+
+    /// Sends a spoken message and waits for the whole answer; nil when there was none.
+    func ask(_ text: String) async -> String? {
+        let deadline = ContinuousClock.now + .seconds(180)
+        func finishes(_ isStreaming: () -> Bool) async -> Bool {
+            while isStreaming() {
+                guard !Task.isCancelled, ContinuousClock.now < deadline else { return false }
+                try? await Task.sleep(for: .milliseconds(50))
             }
-            guard let index = chats.firstIndex(where: { $0.id == targetID }) else { continue }
-            chats[index].messages.append(Message(id: messageID, role: .assistant,
-                                                content: reminder.message, timestamp: reminder.fireAt))
-            if currentChat?.id == targetID { currentChat = chats[index] }
-            if reminder.id == openReminderID { chatToOpen = targetID }
-            delivered.insert(reminder.id)
-            changed = true
+            return true
         }
-        if changed {
-            persistChats()
-            UserDefaults.standard.set(Array(delivered).sorted(), forKey: "agenda.deliveredReminderIDs")
-        }
-        if let chatToOpen, let chat = chats.first(where: { $0.id == chatToOpen }) {
-            selectChat(chat)
-            scrollToBottomTrigger = UUID()
-        }
+
+        guard await finishes({ chats.contains { $0.hasActiveStream } }) else { return nil }
+        sendMessage(text: text)
+        guard let chatID = currentChat?.id, let message = currentChat?.messages.last, message.role == .assistant,
+              await finishes({ chats.first { $0.id == chatID }?.hasActiveStream == true }),
+              let answer = chats.first(where: { $0.id == chatID })?.messages.first(where: { $0.id == message.id }),
+              answer.streamError == nil, !answer.content.isEmpty else { return nil }
+        return answer.content
     }
 
     func sendMessage(text: String) {
@@ -513,7 +515,7 @@ class ChatViewModel: ObservableObject {
                 let settingsManager = SettingsManager.shared
                 // The gateway resolves "makima-fast" to MAKIMA_FAST_MODEL. If the VPS has no
                 // lighter model configured it answers 400, so the toggle must stay off there.
-                let modelId = settingsManager.superModeEnabled ? SuperModel.requestId :
+                let modelId = isInCall ? FastModel.requestId : settingsManager.superModeEnabled ? SuperModel.requestId :
                     (settingsManager.lightweightModelMode ? FastModel.requestId : streamModel.modelName)
 
                 var systemPrompt: String
@@ -554,7 +556,8 @@ class ChatViewModel: ObservableObject {
                     chatId: streamChatId,
                     turnId: turnID,
                     webSearchEnabled: false,
-                    isMultimodal: streamModel.isMultimodal
+                    isMultimodal: streamModel.isMultimodal,
+                    isVoiceCall: isInCall
                 )
 
                 let chatQuery = try pending.map { try ResponseRecovery.replayQuery(from: $0.request) } ?? builtQuery
@@ -889,10 +892,12 @@ class ChatViewModel: ObservableObject {
                     self.recoveryRetryCount = 0
                     self.persistChats()
                     VoicePlaybackService.shared.finishStreaming()
-                    NotificationService.notifyResponseFinished(
-                        preview: chat.messages.last(where: { $0.role == .assistant })?.content,
-                        chatID: streamChatId
-                    )
+                    if !self.isInCall {
+                        NotificationService.notifyResponseFinished(
+                            preview: chat.messages.last(where: { $0.role == .assistant })?.content,
+                            chatID: streamChatId
+                        )
+                    }
                     Task { await ChatArchive.sync(chat: chat) }
 
                     // Generate title if needed
@@ -1007,6 +1012,8 @@ class ChatViewModel: ObservableObject {
 
     func responseSceneChanged(_ phase: ScenePhase) {
         if phase == .background {
+            // A call goes on with the screen locked, so its answers keep streaming.
+            guard !isInCall else { return }
             isApplicationBackgrounded = true
             persistChats()
             if let pending = chats.compactMap(\.pendingResponse).first, pending.submitted {
