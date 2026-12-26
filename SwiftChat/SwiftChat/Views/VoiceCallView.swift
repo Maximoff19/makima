@@ -2,7 +2,7 @@ import AVFoundation
 import Combine
 import SwiftUI
 
-/// Full-screen call with Makima: her eye, a live transcript under it and warm lights below.
+/// Full-screen call with Makima: her portrait, a live transcript under it and warm lights below.
 struct VoiceCallView: View {
     static var voiceHint: String { voiceHint(for: Locale.preferredLanguages.first ?? "en") }
 
@@ -60,27 +60,27 @@ private struct CallScreen: View {
         ZStack {
             AuroraGlow(energy: energy)
 
-            VStack(spacing: 28) {
+            VStack(spacing: 0) {
                 Button(action: call.takeTurn) {
-                    Image("makima-eye")
+                    Image("makima-call")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 210, height: 186)
-                        .scaleEffect(reduceMotion ? 1 : 1 + 0.05 * energy)
+                        .frame(maxWidth: 440)
+                        // Its background is black: only the figure adds light over the glow.
+                        .blendMode(.screen)
+                        .scaleEffect(reduceMotion ? 1 : 1 + 0.03 * energy)
                         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: energy)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(call.phase == .speaking ? "Interrumpir a Makima" : "Makima")
 
-                // Fixed height: the eye stays put however long the sentence is.
+                // Fixed height: the figure stays put however long the sentence is.
                 transcript
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 300)
                     .frame(height: 150, alignment: .top)
             }
-            // The eye sits slightly below the middle of the screen, as designed.
-            .offset(y: 110)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

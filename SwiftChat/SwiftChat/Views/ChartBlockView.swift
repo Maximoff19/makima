@@ -219,6 +219,8 @@ private struct ChartCard: View {
     private func format(_ number: Double) -> String {
         let text = number.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
         guard let unit = spec.unit, !unit.isEmpty else { return text }
-        return unit == "%" ? text + "%" : unit + text
+        // Currency goes before the number ("$5", "S/5"); every other unit goes after it.
+        let isCurrency = unit.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol } || unit.hasPrefix("S/")
+        return isCurrency ? unit + text : text + unit
     }
 }

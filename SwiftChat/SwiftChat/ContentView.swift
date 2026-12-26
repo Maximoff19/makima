@@ -107,9 +107,7 @@ private struct LaunchIntroView: View {
 
                 VStack(spacing: 5) {
                     Text(typedName)
-                        .font(UIFont(name: "AWAKENNINGPersonalUse", size: 44) == nil
-                              ? .system(size: 44, weight: .bold)
-                              : .custom("AWAKENNINGPersonalUse", fixedSize: 44))
+                        .font(.makimaWordmark(size: 44))
                         .tracking(2)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.85), radius: 8)

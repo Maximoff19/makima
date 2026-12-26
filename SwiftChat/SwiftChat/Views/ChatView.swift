@@ -13,6 +13,7 @@ import SwiftUI
 /// The chat on a black canvas, with the history drawer floating over it.
 struct ChatContainer: View {
     @EnvironmentObject private var viewModel: SwiftChat.ChatViewModel
+    @ObservedObject private var settings = SettingsManager.shared
 
     @State private var isShowingHistory = false
     @State private var isSearchingChats = false
@@ -95,6 +96,9 @@ struct ChatContainer: View {
         }
         // Plain icon: no Liquid Glass capsule behind the brand mark.
         .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .principal) {
+            modePicker.opacity(isShowingHistory ? 0 : 1)
+        }
         // Hidden while the drawer is open: the drawer has its own new-chat button.
         ToolbarItem(placement: .topBarTrailing) {
             if !isShowingHistory {
@@ -102,6 +106,44 @@ struct ChatContainer: View {
                     .accessibilityLabel("New chat")
             }
         }
+    }
+
+    /// The model that answers, always in sight, with the chat's title under it.
+    private var modePicker: some View {
+        Menu {
+            Picker("Modelo", selection: $settings.responseMode) {
+                ForEach(FastModelChoice.allCases, id: \.self) { mode in
+                    Label {
+                        Text(mode.name)
+                        Text(mode.detail)
+                    } icon: {
+                        Image(systemName: mode.icon)
+                    }
+                    .tag(mode)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            VStack(spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(settings.responseMode.name).font(.headline)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .opacity(0.6)
+                }
+                if !chatTitle.isEmpty {
+                    Text(chatTitle)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .opacity(0.6)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: 210)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Response model")
+        .accessibilityValue(settings.responseMode.name)
     }
 
     // MARK: - History drawer
@@ -217,7 +259,7 @@ struct WelcomeView: View {
             Text("Háblale a")
                 .font(.system(size: 15))
             Text("Makima")
-                .font(.system(size: 34, weight: .bold))
+                .font(.makimaWordmark(size: 44))
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -229,6 +271,16 @@ struct WelcomeView: View {
 }
 
 // MARK: - Helper Views
+
+extension Font {
+    /// The optional Awakenning font (see the README), or the system font when it is not installed.
+    static func makimaWordmark(size: CGFloat) -> Font {
+        let name = "AWAKENNINGPersonalUse"
+        return UIFont(name: name, size: size) == nil
+            ? .system(size: size * 0.8, weight: .bold)
+            : .custom(name, fixedSize: size)
+    }
+}
 
 /// A shape for custom corner rounding
 struct RoundedCorner: Shape {

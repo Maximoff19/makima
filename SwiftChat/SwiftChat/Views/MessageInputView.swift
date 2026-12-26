@@ -10,7 +10,7 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// Floating Liquid Glass input: attachments and response mode on the left, text field (or live
+/// Floating Liquid Glass input: attachments on the left, text field (or live
 /// waveform while dictating) in the middle, and call / mic / send / stop on the right.
 struct MessageInputView: View {
     @Binding var messageText: String
@@ -117,17 +117,9 @@ struct MessageInputView: View {
             }
         } else {
             Menu {
-                Section {
-                    Button("Fotos", systemImage: "photo.on.rectangle") { showPhotoPicker = true }
-                    Button("Cámara", systemImage: "camera", action: openCamera)
-                    Button("Archivos", systemImage: "folder") { showDocumentPicker = true }
-                }
-                Picker("Modo", selection: mode) {
-                    Label("Makima", systemImage: "sparkle").tag(FastModelChoice.standard)
-                    Label("Makima Fast", systemImage: "hare").tag(FastModelChoice.lightweight)
-                    Label("Makima Super", systemImage: "bolt").tag(FastModelChoice.superMode)
-                }
-                .pickerStyle(.inline)
+                Button("Fotos", systemImage: "photo.on.rectangle") { showPhotoPicker = true }
+                Button("Cámara", systemImage: "camera", action: openCamera)
+                Button("Archivos", systemImage: "folder") { showDocumentPicker = true }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .semibold))
@@ -137,7 +129,7 @@ struct MessageInputView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: Circle())
             .disabled(isTranscribing)
-            .accessibilityLabel("Adjuntar y elegir modo")
+            .accessibilityLabel("Adjuntar")
         }
     }
 
@@ -211,21 +203,11 @@ struct MessageInputView: View {
     // MARK: - Response mode
 
     private var placeholder: String {
-        switch mode.wrappedValue {
+        switch settings.responseMode {
         case .standard: "Mensaje"
         case .lightweight: "Mensaje · Fast"
         case .superMode: "Mensaje · Super"
         }
-    }
-
-    private var mode: Binding<FastModelChoice> {
-        Binding(
-            get: { settings.superModeEnabled ? .superMode : settings.lightweightModelMode ? .lightweight : .standard },
-            set: { choice in
-                settings.superModeEnabled = choice == .superMode
-                settings.lightweightModelMode = choice == .lightweight
-            }
-        )
     }
 
     // MARK: - Sending

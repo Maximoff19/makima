@@ -181,7 +181,7 @@ struct MessageView: View {
                     if isEditMode {
                         UserMessageEditView(
                             content: $editedContent,
-                            isDarkMode: false,
+                            isDarkMode: isDarkMode,
                             onSave: {
                                 viewModel.editMessage(at: messageIndex, newContent: editedContent)
                                 isEditMode = false
@@ -192,7 +192,7 @@ struct MessageView: View {
                             }
                         )
                     } else {
-                        LongMessageAttachmentView(message: message, isDarkMode: false) {
+                        LongMessageAttachmentView(message: message, isDarkMode: isDarkMode) {
                             showLongMessageSheet = true
                         }
                     }
@@ -203,7 +203,7 @@ struct MessageView: View {
                         if isEditMode {
                             UserMessageEditView(
                                 content: $editedContent,
-                                isDarkMode: false,
+                                isDarkMode: isDarkMode,
                                 onSave: {
                                     viewModel.editMessage(at: messageIndex, newContent: editedContent)
                                     isEditMode = false
@@ -214,7 +214,7 @@ struct MessageView: View {
                                 }
                             )
                         } else {
-                            AdaptiveMarkdownText(content: message.content, isDarkMode: false)
+                            AdaptiveMarkdownText(content: message.content, isDarkMode: isDarkMode)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 4) {
@@ -325,7 +325,7 @@ struct MessageView: View {
                 .padding(.horizontal, message.role == .user && !message.content.isEmpty ? 12 : 0)
                 .background {
                     if message.role == .user && !message.content.isEmpty {
-                        Color.white
+                        Rectangle().fill(.thickMaterial)
                     }
                 }
                 .cornerRadius(18)
