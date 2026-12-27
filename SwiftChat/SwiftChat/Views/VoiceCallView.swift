@@ -62,7 +62,7 @@ private struct CallScreen: View {
 
             VStack(spacing: 0) {
                 Button(action: call.takeTurn) {
-                    TalkingPortrait(isTalking: call.phase == .speaking && !reduceMotion)
+                    TalkingPortrait(isTalking: speaker.isAudible && !reduceMotion)
                         .frame(maxWidth: 440)
                         // Its background is black: only the figure adds light over the glow.
                         .blendMode(.screen)
