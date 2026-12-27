@@ -1003,11 +1003,15 @@ struct ChunkView: View, Equatable {
     var body: some View {
         if chunk.type == .table && isStreaming {
             GeneratingTableView(isDarkMode: isDarkMode)
-        } else if chunk.content.contains("```chart") {
+        } else if ChartMarkdown.hasBlocks(chunk.content) {
             if chunk.isComplete || !isStreaming {
                 AnswerView(content: chunk.content, isDarkMode: isDarkMode)
             } else {
-                ChartBlockView(json: "", closed: false)
+                if chunk.content.contains("```calendar") {
+                    CalendarBlockView(json: "", closed: false)
+                } else {
+                    ChartBlockView(json: "", closed: false)
+                }
             }
         } else {
             LaTeXMarkdownView(

@@ -12,9 +12,11 @@ struct FinishedResponse: Codable {
     let status: String
     let error: String?
     let raw: String?
+    /// The server already sent this one as an Apple notification.
+    var push: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, status, error, raw
+        case id, status, error, raw, push
         case chatID = "chat_id"
     }
 
@@ -44,7 +46,7 @@ final class ResponseWatcher: NSObject {
         configuration.isDiscretionary = false
         configuration.sessionSendsLaunchEvents = true
         configuration.timeoutIntervalForRequest = 120  // The server sends a byte every 10 seconds.
-        configuration.timeoutIntervalForResource = 7200
+        configuration.timeoutIntervalForResource = 7 * 86_400  // The inbox may wait for days.
         return URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
     }()
 
@@ -55,12 +57,25 @@ final class ResponseWatcher: NSObject {
     func watch(_ pending: PendingResponse) {
         guard Self.result(for: pending.turnID) == nil,
               let url = URL(string: "https://\(pending.host)/v1/responses/\(pending.turnID)?wait=true") else { return }
+        download(url, name: pending.turnID)
+    }
+
+    private static let inboxName = "inbox"
+    private var inboxAdvanced = false
+
+    /// Waits for what Makima sends on her own: approvals, alerts and scheduled tasks.
+    func watchInbox() {
+        guard !AppConfig.shared.apiHost.isEmpty, !AppConfig.shared.apiKey.isEmpty, let url = Inbox.url else { return }
+        download(url, name: Self.inboxName)
+    }
+
+    private func download(_ url: URL, name: String) {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(AppConfig.shared.apiKey)", forHTTPHeaderField: "Authorization")
         session.getAllTasks { [session] tasks in
-            guard !tasks.contains(where: { $0.taskDescription == pending.turnID && $0.state == .running }) else { return }
+            guard !tasks.contains(where: { $0.taskDescription == name && $0.state == .running }) else { return }
             let task = session.downloadTask(with: request)
-            task.taskDescription = pending.turnID
+            task.taskDescription = name
             task.resume()
         }
     }
@@ -94,7 +109,8 @@ final class ResponseWatcher: NSObject {
         // On disk first: iOS may have started the app without its window.
         try? data.write(to: Self.fileURL(turnID), options: .atomic)
         NotificationCenter.default.post(name: .responseFinished, object: turnID)
-        if !isMuted { NotificationService.notifyFinished(result) }
+        Inbox.shared.endWork()
+        if !isMuted, result.push != true { NotificationService.notifyFinished(result) }
     }
 }
 
@@ -105,7 +121,18 @@ extension ResponseWatcher: URLSessionDownloadDelegate {
         guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200,
               let turnID = downloadTask.taskDescription,
               let data = try? Data(contentsOf: location) else { return }
-        MainActor.assumeIsolated { finished(turnID: turnID, data: data) }
+        MainActor.assumeIsolated {
+            if turnID == Self.inboxName { inboxAdvanced = Inbox.shared.receive(data) } else { finished(turnID: turnID, data: data) }
+        }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        guard task.taskDescription == "inbox" else { return }
+        MainActor.assumeIsolated {
+            // Only after real news, or an error answer would repeat forever. Opening the app always retries.
+            if inboxAdvanced { watchInbox() }
+            inboxAdvanced = false
+        }
     }
 
     nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
@@ -121,5 +148,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      completionHandler: @escaping () -> Void) {
         ResponseWatcher.shared.onEventsHandled = completionHandler
         ResponseWatcher.shared.reconnect()
+    }
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        Task { await Inbox.register(token, kind: "alert") }
     }
 }

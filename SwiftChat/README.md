@@ -21,15 +21,22 @@ The SwiftUI app of [Makima](../README.md). It is a modified derivative of [Swift
 | `SwiftChat/Views/AsciiPortrait.swift` | Portrait drawn with characters from `makima-portrait.txt` |
 | `SwiftChat/Views/AsciiWaves.swift`, `AuroraGlow.swift` | Waves and light behind the call |
 | `SwiftChat/Views/ChartBlockView.swift` | Native charts |
+| `SwiftChat/Services/ResponseWatcher.swift` | Background downloads that end when an answer or a notice is ready |
+| `SwiftChat/Services/Inbox.swift` | Approvals, alerts and task results |
+| `SwiftChat/Services/PhoneCalendar.swift`, `Views/CalendarBlockView.swift` | Events and reminders from `calendar` blocks |
+| `SwiftChat/Views/ApprovalCard.swift` | Approval request while the app is open |
 | `SwiftChat/Services` | Calls, speech, transcription, history and response recovery |
-| `MakimaCallActivity` | Live Activity for the lock screen and Dynamic Island |
-| `MakimaCallShared` | Call state and button actions shared by the app and the Live Activity |
+| `MakimaCallActivity` | Live Activities for calls, work in progress and approvals |
+| `MakimaCallShared` | State and button actions shared by the app and the Live Activities |
 | `Vendor/ThinkingOrbsKit` | Local package with the thinking animation |
 
 ## Good to know
 
 - `makima-portrait.txt` starts with its columns and rows. Each following line is one row of a frame, where a space is dark and `1` to `5` are larger and larger dots. It plays at 25 frames per second.
 - iOS does not animate Live Activities continuously, so the characters behind the call notification only change with the call's state.
+- iOS opens a Live Activity only while the app is on screen, or by push. That is why the app opens "Makima está trabajando" when you leave with an answer on its way: an approval can then take it over. Otherwise it arrives as a normal notification with the same two buttons.
+- The server builds the fields of `MakimaWorkAttributes` by name to open it by push. Rename them on both sides.
+- An event is saved only when its answer arrives, once. In old chats the card shows a button instead.
 - To add a slash command, add a case to `SlashCommand` and handle it in `MessageInputView.run`.
 
 ## Dependencies

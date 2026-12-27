@@ -21,6 +21,7 @@ struct SwiftChatApp: App {
             // Lets Makima send the answer when it finishes with the app closed.
             NotificationService.requestAuthorization()
             ResponseWatcher.shared.reconnect()
+            Inbox.shared.start()
             NotificationService.removeLegacyAgendaReminders()
             // A call that crashed can leave its notification behind.
             Task { await CallControls.endActivities() }

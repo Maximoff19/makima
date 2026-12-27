@@ -12,6 +12,10 @@
 	<array>
 		<string>AWAKENNING Personal Use.ttf</string>
 	</array>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Makima guarda en tu calendario los eventos que le pides.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Makima guarda en Recordatorios lo que le pides que te recuerde.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

@@ -79,6 +79,7 @@ class ChatViewModel: ObservableObject {
 
         setupClient()
         applyFinishedResponses()
+        takeInboxChats()
         isLoading = currentChat?.pendingResponse != nil
         setupNetworkStatusObserver()
         restoreFromServerIfNeeded()
@@ -1069,6 +1070,9 @@ class ChatViewModel: ObservableObject {
 
     /// Mirrors a chat whose answer just finished to the server, and names it if it has no title.
     private func archiveFinishedTurn(_ chat: Chat) {
+        if let answer = chat.messages.last(where: { $0.role == .assistant }) {
+            PhoneCalendar.shared.saveEntries(in: answer.content)
+        }
         Task { await ChatArchive.sync(chat: chat) }
         guard chat.needsGeneratedTitle, chat.messages.count >= 2 else { return }
         Task {
@@ -1080,6 +1084,25 @@ class ChatViewModel: ObservableObject {
             if currentChat?.id == updated.id { currentChat = updated }
             persistChats()
             Chat.triggerSuccessFeedback()
+        }
+    }
+
+    /// Adds what Makima did on her own, scheduled tasks and alerts, to the chat list.
+    func takeInboxChats() {
+        for incoming in Inbox.takeChats() {
+            let messages = incoming.messages.map {
+                Message(role: $0.role == "user" ? .user : .assistant, content: $0.content, timestamp: $0.at)
+            }
+            var chat = chats.first { $0.id == incoming.id }
+                ?? Chat.create(id: incoming.id, title: incoming.title, messages: [], modelType: currentModel)
+            chat.titleState = .manual
+            chat.aiModel = chat.aiModel ?? incoming.model
+            chat.messages += messages
+            chats.removeAll { $0.id == chat.id }
+            chats.insert(chat, at: 0)
+            if currentChat?.id == chat.id { currentChat = chat }
+            persistChats()
+            archiveFinishedTurn(chat)
         }
     }
 
@@ -1173,6 +1196,9 @@ class ChatViewModel: ObservableObject {
     }
 
     func responseSceneChanged(_ phase: ScenePhase) {
+        if phase == .inactive, !isInCall, chats.contains(where: { $0.pendingResponse != nil }) {
+            Inbox.shared.beginWork()
+        }
         if phase == .background {
             // A call goes on with the screen locked, so its answers keep streaming.
             guard !isInCall else { return }
@@ -1185,6 +1211,9 @@ class ChatViewModel: ObservableObject {
             isApplicationBackgrounded = false
             recoveryRetryCount = 0
             NotificationService.clearAll()
+            Inbox.shared.endWork()
+            Inbox.shared.dropExpired()
+            ResponseWatcher.shared.watchInbox()
             openResponseReminderIfNeeded()
             resumePendingResponse()
             Task { await ResponseRecovery.retryCancellations() }
@@ -1197,6 +1226,11 @@ class ChatViewModel: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "makima.openResponseChatID")
         selectChat(chat)
         scrollToBottomTrigger = UUID()
+        // "Arreglar" on an alert. Whatever is dangerous still asks for approval.
+        if UserDefaults.standard.string(forKey: "makima.fixChatID") == id {
+            UserDefaults.standard.removeObject(forKey: "makima.fixChatID")
+            sendMessage(text: "Arréglalo")
+        }
     }
 
     private func resumePendingResponse() {

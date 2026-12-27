@@ -28,7 +28,11 @@ Self-hosting gives you control over where the core services run; it does **not**
 - **Dictation:** record a message and have the server transcribe it.
 - **Native charts:** line, area, bar and other charts drawn by the app from the assistant's answer.
 - **Memory:** Engram stores selected memories separately from conversation history.
-- **Response recovery:** the app reconnects to a response in progress after losing the connection or going to the background.
+- **Answers with the app closed:** the server keeps working and a notification brings the answer. Opening the app shows it finished, without replaying the process.
+- **Approvals:** when the agent wants to run something dangerous, such as deleting data or restarting a service, it waits for you. The request looks like the call notification, with Approve and Decline, and approving on a locked iPhone needs Face ID or the passcode.
+- **Server alerts:** a notification when a container goes down, a deployment fails or the disk or memory fills up, with a diagnosis and a button to fix it.
+- **Scheduled tasks:** ask for something at a certain time, once or repeatedly, and the result arrives as a notification with its own chat.
+- **Calendar and Reminders:** ask for an event or a reminder and the app saves it on the iPhone. It only creates: it does not read, change or delete what is already there.
 
 ### Slash commands
 
@@ -56,6 +60,9 @@ The app runs against a newer gateway than the one published here. The `gateway/`
 | `/btw` and `/compact` | `metadata.mode` in `POST /v1/responses` |
 | `/clear` on the server | `DELETE /v1/history/{chat}?keep=true` |
 | Cloud voice in calls | `POST /v1/audio/call-speech` |
+| Notification with the finished answer | `GET /v1/responses/{turn}?wait=true` |
+| Approvals, alerts and scheduled tasks | `/v1/inbox` and a runner that holds commands |
+| Calendar and Reminders | `calendar` blocks in answers when the app sends the `calendar` capability |
 
 ## How it works
 
@@ -71,13 +78,13 @@ The app runs against a newer gateway than the one published here. The `gateway/`
         └────────── OpenCode / tools (optional)
 ```
 
-The app connects to the gateway over HTTPS. The gateway authenticates requests and coordinates the selected services. The server handles model inference and audio processing; the app stores the gateway token in iOS Keychain. Answers keep going on the server with the app closed: a background download ends when the answer is ready, wakes the app and shows it in a notification. Swiping the app away in the app switcher cancels it; the answer is then loaded when the app opens.
+The app connects to the gateway over HTTPS. The gateway authenticates requests and coordinates the selected services. The server handles model inference and audio processing; the app stores the gateway token in iOS Keychain. Answers keep going on the server with the app closed: a background download ends when the answer is ready, wakes the app and shows it in a notification. Approvals, alerts and task results arrive the same way. Swiping the app away in the app switcher cancels it; everything is then loaded when the app opens. iOS can delay these downloads while the app stays closed, so the app also registers for Apple push notifications, which the server can use once it has an APNs key.
 
 ## Technology
 
 | Component | Technology | Purpose |
 | --- | --- | --- |
-| iOS app | Swift, SwiftUI, Swift Package Manager | Chat, calls and Live Activity |
+| iOS app | Swift, SwiftUI, ActivityKit, EventKit, Swift Package Manager | Chat, calls, Live Activities, calendar and reminders |
 | Gateway | Python, FastAPI, Uvicorn | Authentication, API and service orchestration |
 | Models | Ollama, Qwen 2.5 and Qwen 2.5 VL | Text and image understanding |
 | Speech | whisper.cpp, Kokoro, FFmpeg | Transcription and voice playback |
@@ -157,7 +164,7 @@ The base gateway depends on the sandbox service, so Compose may start it as well
 ### 3. Configure the iOS app
 
 1. Open `SwiftChat/SwiftChat.xcodeproj` in Xcode and allow Swift packages to resolve.
-2. Select your development team and update signing settings for your own device.
+2. Select your development team and update signing settings for your own device. The app uses the Push Notifications capability, which needs a paid Apple Developer membership; without one, remove `CODE_SIGN_ENTITLEMENTS` from the `SwiftChat` target.
 3. Build and run the `SwiftChat` scheme.
 4. At the connection prompt, enter your gateway's HTTPS domain **without** the scheme and the gateway token from `config/makima_token`. The app stores the token in Keychain.
 5. Verify chat, transcription and playback. Enable microphone and notification permissions when needed.

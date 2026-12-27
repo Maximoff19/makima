@@ -11,6 +11,7 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var viewModel = ChatViewModel()
+    @ObservedObject private var inbox = Inbox.shared
     @State private var showAPIKeyPrompt = false
     @State private var apiKeyInput = ""
     @State private var hostInput = ""
@@ -27,6 +28,13 @@ struct ContentView: View {
         ZStack {
             ChatContainer()
                 .environmentObject(viewModel)
+
+            VStack {
+                ApprovalCard()
+                Spacer(minLength: 0)
+            }
+            .animation(.snappy, value: inbox.approvals)
+            .zIndex(2)
 
             if isShowingLaunchIntro {
                 LaunchIntroView {
@@ -45,6 +53,9 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .responseReminderOpened)) { _ in
             isShowingLaunchIntro = false  // From a notification, straight to the answer.
             viewModel.openResponseReminderIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .inboxChatsArrived)) { _ in
+            viewModel.takeInboxChats()
         }
         .onReceive(NotificationCenter.default.publisher(for: .responseFinished)) { _ in
             viewModel.applyFinishedResponses()
@@ -69,6 +80,7 @@ struct ContentView: View {
                     UserDefaults.standard.set(host, forKey: "makimaHost")
                     UserDefaults.standard.removeObject(forKey: "apiKey")
                     viewModel.reconfigureClient()
+                    ResponseWatcher.shared.watchInbox()
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

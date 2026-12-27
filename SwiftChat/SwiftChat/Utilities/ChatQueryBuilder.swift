@@ -99,7 +99,7 @@ struct ChatQueryBuilder {
         }
 
         var metadata = [
-            "caps": "checklist,activity,steps",
+            "caps": "checklist,activity,steps,calendar",
             "chat_id": chatId ?? "",
             "timezone": TimeZone.current.identifier,
         ]

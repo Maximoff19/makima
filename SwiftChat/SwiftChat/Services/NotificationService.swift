@@ -12,13 +12,23 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        // With the app open the answer and the approval card are already on screen.
+        ["makima.response", "makima.approval"].contains(notification.request.content.categoryIdentifier)
+            && notification.request.trigger is UNPushNotificationTrigger ? [] : [.banner, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
-        guard let chatID = response.notification.request.content.userInfo["response_chat_id"] as? String else { return }
+        let info = response.notification.request.content.userInfo
+        if let id = info["notice_id"] as? String,
+           ["makima.approve", "makima.decline"].contains(response.actionIdentifier) {
+            await Inbox.shared.decide(id, approved: response.actionIdentifier == "makima.approve")
+            return
+        }
+        guard let chatID = info["response_chat_id"] as? String, !chatID.isEmpty else { return }
+        let wantsFix = response.actionIdentifier == "makima.fix"
         await MainActor.run {
+            if wantsFix { UserDefaults.standard.set(chatID, forKey: "makima.fixChatID") }
             UserDefaults.standard.set(chatID, forKey: "makima.openResponseChatID")
             NotificationCenter.default.post(name: .responseReminderOpened, object: nil)
         }
@@ -47,15 +57,20 @@ enum NotificationService {
     }
 
     private static func registerCategories() {
-        // No actions are registered; the category only makes the intent explicit
-        // so a future "open chat" action has somewhere to live.
         let open = UNNotificationAction(identifier: "makima.open", title: "Abrir chat", options: .foreground)
         let category = UNNotificationCategory(
             identifier: "makima.response",
             actions: [open],
             intentIdentifiers: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        let decline = UNNotificationAction(identifier: "makima.decline", title: "Declinar", options: [])
+        let approve = UNNotificationAction(identifier: "makima.approve", title: "Aprobar", options: .authenticationRequired)
+        let fix = UNNotificationAction(identifier: "makima.fix", title: "Arreglar", options: .foreground)
+        UNUserNotificationCenter.current().setNotificationCategories([
+            category,
+            UNNotificationCategory(identifier: "makima.approval", actions: [approve, decline], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "makima.alert", actions: [fix, open], intentIdentifiers: []),
+        ])
     }
 
     /// What the answer says, without Markdown. iOS shows the start and the rest on a long press.
@@ -80,6 +95,17 @@ enum NotificationService {
         guard UIApplication.shared.applicationState != .active else { return }
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: result.id, content: content(for: result), trigger: nil))
+    }
+
+    /// An alert, a scheduled task's result, or an approval that could not open its Live Activity.
+    static func notify(_ notice: Notice) {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = String(notice.body.prefix(1000))
+        content.sound = .default
+        content.categoryIdentifier = ["approval": "makima.approval", "alert": "makima.alert"][notice.kind] ?? "makima.response"
+        content.userInfo = ["notice_id": notice.id, "response_chat_id": notice.chat?.id ?? ""]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
     }
 
     /// Once the app is open its answers are in the chats. Also drops the timed reminders of earlier versions.

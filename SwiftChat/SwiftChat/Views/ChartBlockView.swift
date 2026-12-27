@@ -8,35 +8,48 @@
 import Charts
 import SwiftUI
 
-/// Splits an answer into its text and its ```chart blocks.
+/// Splits an answer into its text and the blocks the app draws: ```chart and ```calendar.
 enum ChartMarkdown {
     enum Part: Equatable {
         case text(String)
         case chart(json: String, closed: Bool)
+        case calendar(json: String, closed: Bool)
     }
 
     static func parts(of markdown: String) -> [Part] {
         var parts: [Part] = []
         var rest = Substring(markdown)
-        while let open = rest.range(of: "```chart") {
+        while let open = rest.range(of: "```(chart|calendar)", options: .regularExpression) {
+            let isChart = rest[open].hasSuffix("chart")
+            func block(_ json: Substring, closed: Bool) -> Part {
+                isChart ? .chart(json: String(json), closed: closed) : .calendar(json: String(json), closed: closed)
+            }
             append(rest[..<open.lowerBound], to: &parts)
             let body = rest[open.upperBound...]
             guard let close = body.range(of: "```") else {
-                parts.append(.chart(json: String(body), closed: false))
+                parts.append(block(body, closed: false))
                 return parts
             }
-            parts.append(.chart(json: String(body[..<close.lowerBound]), closed: true))
+            parts.append(block(body[..<close.lowerBound], closed: true))
             rest = body[close.upperBound...]
         }
         append(rest, to: &parts)
         return parts
     }
 
-    /// While the answer streams as plain text, the JSON of a chart must not show.
+    static func hasBlocks(_ markdown: String) -> Bool {
+        markdown.contains("```chart") || markdown.contains("```calendar")
+    }
+
+    /// While the answer streams as plain text, the JSON of a block must not show.
     static func hidingCharts(in markdown: String) -> String {
-        guard markdown.contains("```chart") else { return markdown }
+        guard hasBlocks(markdown) else { return markdown }
         return parts(of: markdown).map { part in
-            if case .text(let text) = part { text } else { "Preparando gráfico…" }
+            switch part {
+            case .text(let text): text
+            case .chart: "Preparando gráfico…"
+            case .calendar: "Preparando evento…"
+            }
         }.joined(separator: "\n\n")
     }
 
@@ -52,7 +65,7 @@ struct AnswerView: View {
     let isDarkMode: Bool
 
     var body: some View {
-        if content.contains("```chart") {
+        if ChartMarkdown.hasBlocks(content) {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(ChartMarkdown.parts(of: content).enumerated()), id: \.offset) { _, part in
                     switch part {
@@ -60,6 +73,8 @@ struct AnswerView: View {
                         LaTeXMarkdownView(content: text, isDarkMode: isDarkMode, isStreaming: false).equatable()
                     case .chart(let json, let closed):
                         ChartBlockView(json: json, closed: closed)
+                    case .calendar(let json, let closed):
+                        CalendarBlockView(json: json, closed: closed)
                     }
                 }
             }

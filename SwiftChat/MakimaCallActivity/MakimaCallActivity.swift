@@ -5,7 +5,10 @@ import WidgetKit
 
 @main
 struct MakimaCallActivityBundle: WidgetBundle {
-    var body: some Widget { MakimaCallActivity() }
+    var body: some Widget {
+        MakimaCallActivity()
+        MakimaWorkActivity()
+    }
 }
 
 /// "En llamada con Makima", with a timer and buttons to mute and hang up.
@@ -84,7 +87,7 @@ private extension CallStatus {
     }
 }
 
-private struct MakimaMark: View {
+struct MakimaMark: View {
     let size: CGFloat
 
     var body: some View {
