@@ -1,38 +1,51 @@
 <div align="center">
   <img src="logo.png" alt="Makima logo" width="180">
   <h1>Makima</h1>
-  <p>A self-hosted AI assistant for iOS, built for conversation, voice and everyday tasks.</p>
+  <p>An iPhone assistant that talks, runs your server and asks before doing anything dangerous.</p>
   <p>
     <img src="https://img.shields.io/badge/iOS-SwiftUI-orange" alt="iOS with SwiftUI">
     <img src="https://img.shields.io/badge/backend-FastAPI-009688" alt="FastAPI backend">
-    <img src="https://img.shields.io/badge/models-Claude%20%7C%20Codex%20%7C%20OpenCode%20%7C%20Ollama-black" alt="Claude, Codex, OpenCode and Ollama models">
+    <img src="https://img.shields.io/badge/models-Claude%20%7C%20Codex%20%7C%20OpenCode-black" alt="Claude, Codex and OpenCode">
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
   </p>
 </div>
 
 ## What is Makima?
 
-Makima is an iOS assistant backed by services you host yourself. It combines streaming chat, voice calls, speech transcription, persistent memory and an agent that can use tools. Each chat runs on Claude, Codex or OpenCode, depending on what the gateway offers.
+Makima is a personal assistant for iPhone, backed by a server you host. You write or call, and an agent on your server does the work: it answers, edits code, checks your VPS, runs tasks on a schedule and saves events in your calendar. Each chat runs on Claude, Codex or OpenCode.
 
-The iOS app is a **modified derivative of [SwiftChat](https://github.com/sachaservan/SwiftChat)** by Sacha Servan-Schreiber, adapted for Makima's self-hosted gateway and features. The server components are maintained separately in this workspace. This description does not imply that the complete Makima workspace is an official GitHub fork or that it is endorsed by SwiftChat's author.
+> **What is in this repository:** the complete iOS app, and an [older Ollama server](docs/ollama-server.md) that covers only part of it. The server the app is built for is private; [The server it needs](#the-server-it-needs) lists what to implement.
 
-Self-hosting gives you control over where the core services run; it does **not** automatically make every feature private. Optional web search, external model providers, agent tools and deployment integrations can send data to third parties. Review their configuration before enabling them.
+The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan/SwiftChat)** by Sacha Servan-Schreiber, not endorsed by its author.
 
 ## Features
 
-- **Chat:** streaming responses, history, image and document input, and steps that show what the agent is doing.
-- **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine, and you can switch between that engine's models at any time.
-- **Slash commands:** type `/` for a list that filters as you write. See [the table below](#slash-commands).
-- **Voice calls:** talk hands-free with a portrait drawn in characters whose mouth moves while Makima speaks, a live transcript and sound waves over a red aurora.
-- **Call notification:** a Live Activity on the lock screen and in the Dynamic Island with a timer, mute and hang up.
-- **Dictation:** record a message and have the server transcribe it.
-- **Native charts:** line, area, bar and other charts drawn by the app from the assistant's answer.
-- **Memory:** Engram stores selected memories separately from conversation history.
+### Talk
+
+- **Chat:** streaming answers, history, images and documents, and steps that show what the agent is doing.
+- **Voice calls:** hands-free, with a portrait drawn in characters whose mouth moves while Makima speaks, a live transcript and sound waves over a red aurora. The lock screen and Dynamic Island show a timer, mute and hang up.
+- **Dictation:** transcribed on the iPhone, in Spanish and English.
+- **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine and can switch between its models at any time. Calls use that engine's fast model.
+- **Charts:** line, area, bar and pie charts drawn by the app from the answer.
+- **Memory:** Engram keeps selected memories apart from the chat history.
+
+### Work without you
+
 - **Answers with the app closed:** the server keeps working and a notification brings the answer. Opening the app shows it finished, without replaying the process.
-- **Approvals:** when the agent wants to run something dangerous, such as deleting data or restarting a service, it waits for you. The request looks like the call notification, with Approve and Decline, and approving on a locked iPhone needs Face ID or the passcode.
-- **Server alerts:** a notification when a container goes down, a deployment fails or the disk or memory fills up, with a diagnosis and a button to fix it.
-- **Scheduled tasks:** ask for something at a certain time, once or repeatedly, and the result arrives as a notification with its own chat.
-- **Calendar and Reminders:** ask for an event or a reminder and the app saves it on the iPhone. It only creates: it does not read, change or delete what is already there.
+- **Scheduled tasks:** "every day at 8, check my servers". The result arrives as a notification with its own chat.
+- **Server alerts:** a container goes down, a deployment fails, or the disk or memory fills up. The alert brings a diagnosis and a button to fix it.
+- **Calendar and Reminders:** ask for an event or a reminder and the app saves it on the iPhone. It only creates; it does not read, change or delete what is there.
+
+### Ask first
+
+When the agent is about to do something dangerous, the command waits on the server until you answer. The request looks like the call notification, with **Aprobar** and **Declinar**. Approving on a locked iPhone needs Face ID or the passcode. Without an answer in eight minutes, nothing runs.
+
+| Mode | What needs your approval |
+| --- | --- |
+| Normal | Commands known to be dangerous: delete, restart, stop, deploy, firewall, access, databases |
+| Strict | Every change to the server or GitHub. Only looking is free |
+
+Strict mode is off by default. Turn it on in **Configuración → Seguridad**. Both modes protect from mistakes, not from an attacker: the agent has a shell.
 
 ### Slash commands
 
@@ -49,125 +62,57 @@ Self-hosting gives you control over where the core services run; it does **not**
 
 The server's skills appear in the same list and are sent as `/<skill>`.
 
-### What this repository's server does not include
+## How it works
 
-The app runs against a newer gateway than the one published here. The `gateway/` directory is the original Ollama stack: chat, transcription, speech, history and response recovery. These features need endpoints or behavior that it does not have:
+```text
+ iPhone app (SwiftUI)
+     │  HTTPS + bearer token
+     ▼
+ Gateway (FastAPI) ──── Agent runner: Claude Code, Codex, OpenCode
+     │                       └── approval gate ── servers, GitHub
+     ├── Engram      memory
+     ├── voice       ElevenLabs for calls (optional)
+     └── SQLite      answers, notices, scheduled tasks
+```
 
-| Feature | Needs |
+Answers keep going on the server when the app closes. A background download ends when there is something new, wakes the app and shows the notification. Two limits come from iOS:
+
+- Swiping the app away in the app switcher stops these downloads. Everything loads when the app opens again.
+- iOS can delay them while the app stays closed. The app also registers for Apple push notifications, which are immediate, but the server needs an APNs key to send them.
+
+The gateway token is stored in the iOS Keychain. Self-hosting does **not** make every feature private: Claude, Codex, OpenCode's provider, cloud voices and web search all receive data.
+
+## Run the app
+
+You need Xcode 27, an iPhone with iOS 26.6 and a paid Apple Developer membership for push notifications. Without the membership, remove `CODE_SIGN_ENTITLEMENTS` from the `SwiftChat` target.
+
+1. Open `SwiftChat/SwiftChat.xcodeproj` and let the Swift packages resolve.
+2. Choose your development team for the `SwiftChat` and `MakimaCallActivity` targets.
+3. Run the `SwiftChat` scheme on your iPhone.
+4. Enter your gateway's domain **without** `https://`, and its token.
+5. Allow microphone and notifications. Calendar and Reminders ask the first time they are used.
+
+The [app's README](SwiftChat/README.md) explains the code.
+
+## The server it needs
+
+Every request carries `Authorization: Bearer <token>`. The older server here has chat, transcription, speech, history and response recovery. The rest needs:
+
+| Feature | Endpoint or behavior |
 | --- | --- |
-| Claude, Codex and OpenCode engines | `GET /v1/models` and a runner for each engine |
+| Engines and models | `GET /v1/models` and a runner for each engine |
 | Skills in the `/` list | `GET /v1/skills` |
 | `/btw` and `/compact` | `metadata.mode` in `POST /v1/responses` |
 | `/clear` on the server | `DELETE /v1/history/{chat}?keep=true` |
 | Cloud voice in calls | `POST /v1/audio/call-speech` |
-| Notification with the finished answer | `GET /v1/responses/{turn}?wait=true` |
-| Approvals, alerts and scheduled tasks | `/v1/inbox` and a runner that holds commands |
-| Calendar and Reminders | `calendar` blocks in answers when the app sends the `calendar` capability |
+| Notification with the answer | `GET /v1/responses/{turn}?wait=true`, which finishes when the answer does |
+| Approvals, alerts and task results | `GET /v1/inbox?after=N&wait=true`, which finishes when there is news |
+| Answer to an approval | `POST /v1/inbox/{id}/decision` with `{"approved": true}` |
+| Strict mode | `GET` and `PUT /v1/inbox/settings` with `{"strict": true}` |
+| Apple push | `POST /v1/inbox/devices` registers the tokens |
+| Calendar and Reminders | ` ```calendar ` blocks in answers, when `metadata.caps` includes `calendar` |
 
-## How it works
-
-```text
- iOS app (SwiftUI)
-        │ HTTPS + bearer token        (public server stack)
-        ▼
- FastAPI gateway ─── Ollama (chat / vision models)
-        ├────────── whisper.cpp (speech-to-text)
-        ├────────── Kokoro (text-to-speech)
-        ├────────── Engram (persistent memories)
-        ├────────── SQLite (agenda and response data)
-        └────────── OpenCode / tools (optional)
-```
-
-The app connects to the gateway over HTTPS. The gateway authenticates requests and coordinates the selected services. The server handles model inference and audio processing; the app stores the gateway token in iOS Keychain. Answers keep going on the server with the app closed: a background download ends when the answer is ready, wakes the app and shows it in a notification. Approvals, alerts and task results arrive the same way. Swiping the app away in the app switcher cancels it; everything is then loaded when the app opens. iOS can delay these downloads while the app stays closed, so the app also registers for Apple push notifications, which the server can use once it has an APNs key.
-
-## Technology
-
-| Component | Technology | Purpose |
-| --- | --- | --- |
-| iOS app | Swift, SwiftUI, ActivityKit, EventKit, Swift Package Manager | Chat, calls, Live Activities, calendar and reminders |
-| Gateway | Python, FastAPI, Uvicorn | Authentication, API and service orchestration |
-| Models | Ollama, Qwen 2.5 and Qwen 2.5 VL | Text and image understanding |
-| Speech | whisper.cpp, Kokoro, FFmpeg | Transcription and voice playback |
-| Persistence | [Engram](https://github.com/Gentleman-Programming/engram), SQLite, Docker volumes | Memory, agenda and response state |
-| Optional tools | OpenCode, SearXNG, sandbox | Agent workflows, search and command execution |
-| Infrastructure | Docker Compose, Traefik / Coolify | Service deployment and HTTPS routing |
-
-## Deployment
-
-> The included Compose configuration targets a server with an **existing** Coolify/Traefik proxy and an external Docker network named `coolify`. It is not a turnkey setup for every host. Review the Compose files and adapt routing, storage and permissions to your environment before exposing the service.
-
-### Requirements
-
-- Docker Engine and Docker Compose on a server with enough CPU, RAM and disk for the models. Requirements depend on the models selected; the included Compose file allows Ollama up to 23 GB of RAM.
-- A domain pointing to the server, with HTTPS configured through the existing Traefik proxy. The included labels expect `http` and `https` entrypoints and a `letsencrypt` certificate resolver.
-- macOS with Xcode compatible with the project's iOS deployment target, and an iOS device or simulator. Check the target and signing settings in Xcode; the current app target is set to iOS 26.6.
-- Access to the server and permission to configure its firewall, Docker networks, file ownership and secrets.
-
-### 1. Configure the server
-
-From the project root, create your local configuration:
-
-```sh
-cp config/.env.example .env
-cp config/user-profile.txt.example config/user-profile.txt
-```
-
-Set `MAKIMA_DOMAIN` in `.env` to your own domain. Customize the profile only if needed and keep it private. Create independent random secrets without printing them:
-
-```sh
-umask 077
-openssl rand -hex 32 > config/makima_token
-openssl rand -hex 32 > config/opencode_password
-```
-
-The gateway runs as UID/GID `10001`. Ensure that it can read both secret files and write to `data/history` without making those files publicly readable. On a Linux host where those IDs are appropriate, one way is:
-
-```sh
-mkdir -p data/history data/sandbox
-sudo chgrp 10001 config/makima_token config/opencode_password
-chmod 640 config/makima_token config/opencode_password
-sudo chown 10001:10001 data/history
-```
-
-Adapt ownership for your Docker setup, particularly with rootless Docker or user namespaces. Do not overwrite existing secrets on an active installation: doing so changes the credentials its clients require.
-
-### 2. Build and start core services
-
-After confirming the external `coolify` network and HTTPS proxy exist:
-
-```sh
-docker compose build gateway sandbox whisper engram
-docker compose up -d ollama
-
-docker compose exec ollama ollama pull qwen2.5vl:7b-q4_K_M
-docker compose exec ollama ollama pull qwen2.5:7b-instruct-q4_K_M
-```
-
-Download the Whisper model into the named model volume, then start the services:
-
-```sh
-docker compose run --rm --entrypoint /bin/sh whisper \
-  /usr/local/bin/download-ggml-model.sh large-v3-turbo /models
-
-docker compose up -d gateway engram whisper kokoro
-```
-
-Model downloads may be large. The Whisper service expects `/models/ggml-large-v3-turbo.bin`; if downloading fails because of volume permissions, fix the named volume's ownership for the Whisper container's UID `10002`. Check status and logs:
-
-```sh
-docker compose ps
-docker compose logs --tail=100 gateway whisper engram
-```
-
-The base gateway depends on the sandbox service, so Compose may start it as well. The separate `nginx` service publishes port `8085` and is **not** required for the core commands above. Do not expose it without reviewing access and content.
-
-### 3. Configure the iOS app
-
-1. Open `SwiftChat/SwiftChat.xcodeproj` in Xcode and allow Swift packages to resolve.
-2. Select your development team and update signing settings for your own device. The app uses the Push Notifications capability, which needs a paid Apple Developer membership; without one, remove `CODE_SIGN_ENTITLEMENTS` from the `SwiftChat` target.
-3. Build and run the `SwiftChat` scheme.
-4. At the connection prompt, enter your gateway's HTTPS domain **without** the scheme and the gateway token from `config/makima_token`. The app stores the token in Keychain.
-5. Verify chat, transcription and playback. Enable microphone and notification permissions when needed.
+## Options
 
 ### Optional: Awakenning font
 
@@ -189,55 +134,19 @@ git tag testflight-3 && git push origin testflight-3
 
 It needs a paid Apple Developer membership, an App Store Connect app record for the app's bundle ID and four Actions secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the contents of the `.p8` file). Use a **team** key with the **Admin** role, which cloud signing requires. The build number comes from the workflow run number. Builds from this repository use the system font and ask for the gateway address, because neither is published here.
 
-### Change the assistant's personality
-
-For Normal and Fast modes, edit [`config/system-prompt.txt`](config/system-prompt.txt) on the server to describe the assistant's role, tone, language and behavior. For example:
-
-```text
-You are a helpful technical assistant. Respond clearly and concisely in English.
-Explain tradeoffs and ask for clarification when the request is ambiguous.
-```
-
-The gateway reads this file for each response, so an in-place edit normally applies to the next request without rebuilding. If your editor replaces the file rather than editing it in place, recreate the gateway and Engram to refresh the bind mount and shared network namespace: `docker compose up -d --no-deps --force-recreate gateway engram`. Existing memories and the optional private `config/user-profile.txt` are also added as context and may influence responses. Keep personal information and secrets out of the shared prompt.
-
-**Super mode is different:** its personality comes from the OpenCode agent configuration (`opencode.json` in its workspace), not `config/system-prompt.txt`. A generic OpenCode configuration is not yet included; see the optional agent section below.
-
-### Optional: OpenCode agent
-
-`docker-compose.opencode.yml` is an additional, more privileged integration, not a prerequisite for the core stack. It requires a separately reviewed OpenCode configuration, an Engram binary at `bin/engram`, writable workspace directories, a shared Engram volume with compatible ownership and `config/vercel_token` (an empty file if Vercel is not used). The existing local agent configuration is intentionally ignored because it contains personal information; a public generic template is not yet provided. Review the overlay, external providers, tool permissions and network exposure before deploying it.
-
 ## Project layout
 
-```text
-SwiftChat/                 iOS application, call Live Activity and tests
-gateway/                   FastAPI gateway, tools and Python tests
-config/                    Configuration examples and server configuration
-engram/                    Engram container definition
-whisper/                   whisper.cpp container definition
-opencode/                  Optional OpenCode container definition
-scripts/                   Operational and verification scripts
-docker-compose.yml         Core service definitions
-docker-compose.opencode.yml Optional agent overlay
-```
+| Path | Contents |
+| --- | --- |
+| `SwiftChat/` | The iOS app, its Live Activities and tests |
+| `.github/workflows/` | TestFlight upload |
+| `gateway/`, `config/`, `engram/`, `whisper/`, `opencode/`, `scripts/`, `docker-compose*.yml` | The [older Ollama server](docs/ollama-server.md) |
 
-## Development and verification
+## Security
 
-Install the gateway dependencies and pytest in an isolated Python environment, then run:
-
-```sh
-python -m pip install -r gateway/requirements.txt pytest
-python -m pytest gateway
-```
-
-Open the Xcode project to build or run the iOS test schemes. These checks do not replace on-device testing, a security review or a scan of Git history and release artifacts.
-
-## Security and publication
-
-- Never commit `.env`, tokens, private profiles, user data or backups. Ignore rules do not remove files already tracked in Git.
-- Rotate any credential that was previously embedded in source code or an app build; removing it from the source does not revoke it.
-- Review tracked files, history and remotes before publishing changes.
-- The [SwiftChat README](https://github.com/sachaservan/SwiftChat#license) states that SwiftChat is available under MIT, but its linked `LICENSE` file was not available when checked. Verify the applicable upstream license and preserve its copyright and license notices before distributing the derivative. Other assets, models, services and dependencies may have separate licenses.
-- Review exposed ports, agent tool permissions and third-party services before deployment. Do not assume the included configuration is hardened for a public multi-user service.
+- Never commit tokens, `.env`, private profiles or your server's address. Rotate anything that was ever published: deleting it does not revoke it.
+- The agent can have root on your server. Review its permissions, the approval rules and the exposed ports before using it.
+- This is a personal project for one user, not a hardened multi-user service.
 
 ## Fan project notice
 

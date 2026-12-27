@@ -210,6 +210,17 @@ final class Inbox: ObservableObject {
         _ = try? await URLSession.shared.data(for: post(url, ["kind": kind, "token": text]))
     }
 
+    /// Reads strict mode, or changes it. Nil when the server did not answer.
+    static func strictMode(set value: Bool? = nil) async -> Bool? {
+        guard let url = URL(string: "https://\(AppConfig.shared.apiHost)/v1/inbox/settings") else { return nil }
+        var request = post(url, ["strict": value ?? false])
+        request.httpMethod = value == nil ? "GET" : "PUT"
+        if value == nil { request.httpBody = nil }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return (try? JSONDecoder().decode([String: Bool].self, from: data))?["strict"]
+    }
+
     private static func post(_ url: URL, _ body: [String: Any]) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

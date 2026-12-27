@@ -12,6 +12,7 @@ struct SettingsView: View {
                 appearanceSection
                 voiceSection
                 behaviourSection
+                securitySection
                 aboutSection
             }
             .softTopEdge()
@@ -135,6 +136,18 @@ struct SettingsView: View {
             Text("Comportamiento")
         } footer: {
             Text("El modo rápido omite la búsqueda web.")
+        }
+    }
+
+    // MARK: Security
+
+    private var securitySection: some View {
+        Section {
+            StrictModeToggle()
+        } header: {
+            Text("Seguridad")
+        } footer: {
+            Text("Makima siempre pide permiso para lo peligroso que reconoce, como borrar o reiniciar. En modo estricto lo pide para todo cambio en tu servidor o en GitHub; solo mirar queda libre. También aplica a las tareas programadas.")
         }
     }
 

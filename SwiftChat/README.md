@@ -25,6 +25,7 @@ The SwiftUI app of [Makima](../README.md). It is a modified derivative of [Swift
 | `SwiftChat/Services/Inbox.swift` | Approvals, alerts and task results |
 | `SwiftChat/Services/PhoneCalendar.swift`, `Views/CalendarBlockView.swift` | Events and reminders from `calendar` blocks |
 | `SwiftChat/Views/ApprovalCard.swift` | Approval request while the app is open |
+| `SwiftChat/Views/StrictModeToggle.swift` | Strict mode switch. The server keeps the value |
 | `SwiftChat/Services` | Calls, speech, transcription, history and response recovery |
 | `MakimaCallActivity` | Live Activities for calls, work in progress and approvals |
 | `MakimaCallShared` | State and button actions shared by the app and the Live Activities |
