@@ -16,8 +16,10 @@ struct MessageInputView: View {
     @Binding var messageText: String
     @ObservedObject var viewModel: SwiftChat.ChatViewModel
     let onCall: () -> Void
+    let onSettings: () -> Void
 
     @ObservedObject private var settings = SettingsManager.shared
+    @ObservedObject private var catalog = ModelCatalog.shared
     @StateObject private var recorder = AudioRecorder()
     @FocusState private var isFocused: Bool
     /// Bumped after each send to rebuild the text field and drop any pending keyboard text.
@@ -43,6 +45,13 @@ struct MessageInputView: View {
             if settings.voiceModeEnabled {
                 VoiceOrb().padding(.bottom, 8)
             }
+            if !suggestions.isEmpty {
+                SlashMenu(suggestions: suggestions, onSelect: choose)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if let note = viewModel.sideNote, note.chatID == viewModel.currentChat?.id {
+                SideNoteCard(note: note) { viewModel.sideNote = nil }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             if hasAttachments {
                 AttachmentPreviewBar(
                     attachments: viewModel.pendingAttachments,
@@ -67,6 +76,8 @@ struct MessageInputView: View {
         .animation(.snappy(duration: 0.25), value: recorder.isRecording)
         .animation(.snappy(duration: 0.25), value: isTranscribing)
         .animation(.snappy(duration: 0.25), value: hasText)
+        .animation(.snappy(duration: 0.25), value: suggestions.map(\.id))
+        .animation(.snappy(duration: 0.25), value: viewModel.sideNote)
         .animation(.snappy(duration: 0.25), value: hasAttachments)
         .animation(.snappy(duration: 0.25), value: viewModel.isLoading)
         .onChange(of: viewModel.shouldFocusInput) { _, shouldFocus in
@@ -177,7 +188,7 @@ struct MessageInputView: View {
     private var trailingButtons: some View {
         if recorder.isRecording {
             circleButton("stop.fill", label: "Detener grabación", action: finishDictation)
-        } else if viewModel.isLoading {
+        } else if viewModel.isLoading, SlashCommand.parse(messageText)?.command != .btw {
             circleButton("stop.fill", label: "Stop generating") { viewModel.cancelGeneration() }
         } else {
             if !hasText {
@@ -221,14 +232,59 @@ struct MessageInputView: View {
     // MARK: - Sending
 
     private func send() {
+        if let (command, argument) = SlashCommand.parse(messageText) { return run(command, argument) }
         // Another chat may still be answering; keep the draft instead of losing it.
         guard !viewModel.chats.contains(where: { $0.hasActiveStream }) else { return }
         viewModel.sendMessage(text: messageText)
+        clearInput()
+    }
+
+    private func clearInput() {
         messageText = ""
         // The keyboard can commit pending autocorrect text after the binding is cleared,
         // which puts the sent text back; clear again on the next run loop.
         inputResetID += 1
         DispatchQueue.main.async { messageText = "" }
+    }
+
+    // MARK: - Slash commands
+
+    private var suggestions: [SlashSuggestion] {
+        recorder.isRecording || isTranscribing ? [] : SlashSuggestion.matching(messageText, catalog: catalog)
+    }
+
+    private func choose(_ suggestion: SlashSuggestion) {
+        switch suggestion.action {
+        case .run(let command): run(command, "")
+        case .fill(let text): messageText = text
+        case .useModel(let id):
+            clearInput()
+            viewModel.useModel(id)
+        }
+    }
+
+    private func run(_ command: SlashCommand, _ argument: String) {
+        // Without its text the command stays in the input, waiting for it.
+        if command.takesText, argument.isEmpty {
+            messageText = "/\(command.rawValue) "
+            return
+        }
+        if command == .model {
+            // Sent instead of tapped: take the first match, or leave the text to be corrected.
+            if let match = suggestions.first { choose(match) }
+            return
+        }
+        clearInput()
+        switch command {
+        case .clear: viewModel.clearChat()
+        case .btw: viewModel.askAside(argument)
+        case .compact: viewModel.compactContext(focus: argument)
+        case .retry: viewModel.regenerateLastResponse()
+        case .copy: UIPasteboard.general.string = viewModel.messages.last { $0.role == .assistant }?.content
+        case .call: isFocused = false; onCall()
+        case .config: onSettings()
+        case .model: break
+        }
     }
 
     // MARK: - Dictation

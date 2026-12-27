@@ -121,6 +121,17 @@ final class ChatArchive {
         Task { await retryDeletions() }
     }
 
+    /// Wipes a chat's transcript and sessions on the server but keeps the chat usable. If it fails, the
+    /// next message still starts from zero, and the old session goes when the chat is deleted.
+    static func clear(chatID: String) async {
+        guard let url = URL(string: "https://\(AppConfig.shared.apiHost)/v1/history/\(chatID)?keep=true") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.timeoutInterval = 20
+        request.setValue("Bearer \(AppConfig.shared.apiKey)", forHTTPHeaderField: "Authorization")
+        _ = try? await URLSession.shared.data(for: request)
+    }
+
     static func retryDeletions() async {
         let pending = UserDefaults.standard.stringArray(forKey: "archive.pendingDeletionIDs") ?? []
         for id in pending {

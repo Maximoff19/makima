@@ -15,6 +15,7 @@ struct ChatListView: View {
     @ObservedObject private var settings = SettingsManager.shared
     @Binding var messageText: String
     let onCall: () -> Void
+    let onSettings: () -> Void
 
     @State private var isAtBottom = true
     @State private var userHasScrolled = false
@@ -82,7 +83,8 @@ struct ChatListView: View {
             MessageInputView(
                 messageText: $messageText,
                 viewModel: viewModel,
-                onCall: onCall
+                onCall: onCall,
+                onSettings: onSettings
             )
             .if(UIDevice.current.userInterfaceIdiom == .pad) { view in
                 HStack {

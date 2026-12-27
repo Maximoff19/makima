@@ -157,6 +157,84 @@ class ChatViewModel: ObservableObject {
         persistChats()
     }
 
+    // MARK: - Slash commands
+
+    @Published var sideNote: SideNote?
+
+    /// The server side of /clear. A message sent right after it waits, or it would be wiped too.
+    private var clearing: Task<Void, Never>?
+
+    /// /clear: empties this same chat, here and on the server. Its model stays.
+    func clearChat() {
+        if isLoading { cancelGeneration() }
+        guard var chat = currentChat, !chat.isBlankChat else { return }
+        chat.aiModel = activeModelID
+        chat.messages = []
+        chat.title = Chat.placeholderTitle
+        chat.titleState = .placeholder
+        chat.pendingResponse = nil
+        chat.hasActiveStream = false
+        replaceChat(chat)
+        currentChat = chat
+        sideNote = nil
+        persistChats()
+        clearing = Task { await ChatArchive.clear(chatID: chat.id) }
+    }
+
+    /// /btw: answered with this chat in view, even while Makima works, and never added to it.
+    func askAside(_ question: String) {
+        var context = messages.filter { !$0.content.isEmpty }.suffix(39).map {
+            ["role": $0.role.rawValue, "content": $0.content]
+        }
+        if context.last?["role"] == "user" { context.append(["role": "assistant", "content": "[respuesta en curso]"]) }
+        runAside(mode: "btw", title: question, input: context + [["role": "user", "content": question]])
+    }
+
+    /// /compact: the server swaps the chat's session for a summary. The messages stay on screen.
+    func compactContext(focus: String) {
+        guard !isLoading else { return }
+        runAside(mode: "compact", title: "Contexto compactado. Makima sigue con este resumen:",
+                 working: "Compactando el contexto…",
+                 input: [["role": "user", "content": focus.isEmpty ? "/compact" : focus]])
+    }
+
+    private func runAside(mode: String, title: String, working: String? = nil, input: [[String: String]]) {
+        guard let chatID = currentChat?.id else { return }
+        let pending = SideNote(chatID: chatID, title: working ?? title)
+        sideNote = pending
+        let model = activeModelID
+        Task {
+            var note = SideNote(chatID: chatID, title: title)
+            do {
+                note.text = try await Self.requestAside(mode: mode, model: model, chatID: chatID, input: input)
+            } catch {
+                note = SideNote(chatID: chatID, title: "No se pudo completar", text: error.localizedDescription)
+            }
+            // Closed or replaced meanwhile: its answer is no longer wanted.
+            if sideNote?.id == pending.id { sideNote = note }
+        }
+    }
+
+    private static func requestAside(mode: String, model: String, chatID: String,
+                                     input: [[String: String]]) async throws -> String {
+        guard let url = URL(string: "https://\(AppConfig.shared.apiHost)/v1/responses") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 300
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(AppConfig.shared.apiKey)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": model, "input": input,
+            "metadata": ["chat_id": chatID, "mode": mode, "timezone": TimeZone.current.identifier],
+        ])
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let body = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let output = (body?["output"] as? [[String: Any]])?.first?["content"] as? [[String: Any]]
+        if let text = output?.first?["text"] as? String { return text }
+        throw NSError(domain: "Makima", code: 1, userInfo: [
+            NSLocalizedDescriptionKey: body?["detail"] as? String ?? "El servidor no respondió."])
+    }
+
     func createNewChat(language: String? = nil, modelType: ModelType? = nil, focusInput: Bool = true) {
         // Check if we already have a blank chat. Temporary chats are excluded: reusing one here
         // would silently turn a normal new chat into a throwaway session.
@@ -517,6 +595,7 @@ class ChatViewModel: ObservableObject {
         responseAttemptID = attemptID
 
         currentTask = Task {
+            await clearing?.value
             var backgroundTaskId: UIBackgroundTaskIdentifier = .invalid
             backgroundTaskId = UIApplication.shared.beginBackgroundTask(withName: "CompleteStreamingResponse") {
                 self.detachResponseTransport()

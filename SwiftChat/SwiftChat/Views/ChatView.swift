@@ -72,6 +72,10 @@ struct ChatContainer: View {
                 onCall: {
                     dismissKeyboard()
                     isCalling = true
+                },
+                onSettings: {
+                    dismissKeyboard()
+                    isShowingSettings = true
                 }
             )
         }

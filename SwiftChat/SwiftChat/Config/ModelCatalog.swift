@@ -23,15 +23,26 @@ struct AIEngine: Codable, Hashable, Identifiable {
     var fast: String?
 }
 
+/// A skill Makima has on the server, used by starting a message with "/name".
+struct MakimaSkill: Codable, Hashable {
+    let name: String
+    let detail: String
+}
+
 /// The engines the gateway offers. The last answer is kept, so the picker works offline.
 @MainActor
 final class ModelCatalog: ObservableObject {
     static let shared = ModelCatalog()
     private static let cacheKey = "makima.modelCatalog"
 
+    private static let skillsKey = "makima.skills"
+
     @Published private(set) var engines: [AIEngine]
+    @Published private(set) var skills: [MakimaSkill]
 
     private init() {
+        skills = UserDefaults.standard.data(forKey: Self.skillsKey)
+            .flatMap { try? JSONDecoder().decode([MakimaSkill].self, from: $0) } ?? []
         let cached = UserDefaults.standard.data(forKey: Self.cacheKey)
             .flatMap { try? JSONDecoder().decode([AIEngine].self, from: $0) }
         engines = cached ?? [AIEngine(id: "claude", name: "Claude", models: [
@@ -57,14 +68,21 @@ final class ModelCatalog: ObservableObject {
     }
 
     func refresh() async {
-        guard let url = URL(string: "https://\(AppConfig.shared.apiHost)/v1/models") else { return }
+        async let models: [AIEngine]? = Self.fetch("models", cacheKey: Self.cacheKey)
+        async let found: [MakimaSkill]? = Self.fetch("skills", cacheKey: Self.skillsKey)
+        if let models = await models { engines = models }
+        if let found = await found { skills = found }
+    }
+
+    private static func fetch<Item: Codable>(_ path: String, cacheKey: String) async -> [Item]? {
+        guard let url = URL(string: "https://\(AppConfig.shared.apiHost)/v1/\(path)") else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.setValue("Bearer \(AppConfig.shared.apiKey)", forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let fresh = try? JSONDecoder().decode([AIEngine].self, from: data), !fresh.isEmpty else { return }
-        engines = fresh
-        UserDefaults.standard.set(data, forKey: Self.cacheKey)
+              let fresh = try? JSONDecoder().decode([Item].self, from: data), !fresh.isEmpty else { return nil }
+        UserDefaults.standard.set(data, forKey: cacheKey)
+        return fresh
     }
 }
