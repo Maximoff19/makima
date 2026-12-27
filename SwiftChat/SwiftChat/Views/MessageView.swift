@@ -20,10 +20,8 @@ struct MessageView: View {
     let isLoading: Bool
     let messageIndex: Int
     @EnvironmentObject var viewModel: SwiftChat.ChatViewModel
-    @State private var showCopyFeedback = false
     @State private var cachedParsedContent: (thinkingText: String, remainderText: String, contentHash: Int)? = nil
     @State private var showLongMessageSheet = false
-    @State private var showRawContentModal = false
     @State private var isEditMode = false
     @State private var editedContent = ""
     @State private var showSelectableText = false
@@ -270,47 +268,13 @@ struct MessageView: View {
                 if message.role == .assistant &&
                    (!message.content.isEmpty || message.thoughts != nil) &&
                    !(isLoading && isLastMessage) {
-                    HStack(spacing: 16) {
-                        // Sources button - only show if we have web search sources
-                        if let webSearchState = message.webSearchState,
-                           !webSearchState.sources.isEmpty {
-                            SourcesButton(
-                                sources: webSearchState.sources,
-                                isDarkMode: isDarkMode
-                            ) {
-                                showSourcesSheet = true
-                            }
+                    if let sources = message.webSearchState?.sources, !sources.isEmpty {
+                        SourcesButton(sources: sources, isDarkMode: isDarkMode) {
+                            showSourcesSheet = true
                         }
-
-                        Button {
-                            showRawContentModal = true
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 16))
-                                .foregroundColor(isDarkMode ? .white.opacity(0.5) : .black.opacity(0.5))
-                                .frame(width: 32, height: 32)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PlainButtonStyle())
-
-                        // Regenerate button - only on the last assistant message
-                        if isLastMessage && !viewModel.isLoading && messageIndex > 0 {
-                            Button {
-                                viewModel.regenerateMessage(at: messageIndex - 1)
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 16))
-                                    .foregroundColor(isDarkMode ? .white.opacity(0.5) : .black.opacity(0.5))
-                                    .frame(width: 32, height: 32)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                        }
-
-                        Spacer()
+                        .padding(.top, -6)
+                        .padding(.bottom, 4)
                     }
-                    .padding(.top, -6)
-                    .padding(.bottom, 4)
 
                     // AI disclaimer - only on the last assistant message
                     if isLastMessage {
@@ -374,11 +338,6 @@ struct MessageView: View {
             )
             .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showRawContentModal) {
-            RawContentModalView(message: message)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(isDarkMode ? Color(hex: "161616") : Color(UIColor.systemGroupedBackground))
-        }
         .sheet(isPresented: $showSelectableText) {
             UserMessageSelectView(content: message.content)
                 .presentationDetents([.medium, .large])
@@ -424,42 +383,6 @@ struct MessageView: View {
         })
     }
 
-    private func copyMessagePart(_ text: String) {
-        let cleanText = removeThinktags(from: text)
-        
-        #if os(macOS)
-        if let pasteboard = NSPasteboard.general {
-            pasteboard.clearContents()
-            pasteboard.setString(cleanText, forType: .string)
-        }
-        #elseif os(iOS)
-        UIPasteboard.general.string = cleanText
-        #endif
-        
-        withAnimation {
-            showCopyFeedback = true
-        }
-        
-        // Hide the feedback after a delay
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            withAnimation {
-                showCopyFeedback = false
-            }
-        }
-    }
-    
-    // Remove think tags from text if present
-    private func removeThinktags(from text: String) -> String {
-        guard text.hasPrefix("<think>") else { return text }
-        
-        // If the text has think tags, we need to clean it up
-        if let endTagRange = text.range(of: "</think>") {
-            // Get just the text after the closing think tag
-            return String(text[endTagRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        
-        return text.replacingOccurrences(of: "<think>", with: "")
-    }
     
     private var thoughtsContent: String? {
         if let thoughts = message.thoughts, !thoughts.isEmpty {
@@ -642,175 +565,6 @@ private struct UserMessageSelectView: View {
                 }
         }
         .preferredColorScheme(.dark)
-    }
-}
-
-private struct RawContentModalView: View {
-    let message: Message
-
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var showCopyAllFeedback = false
-    @State private var showCopyResponseFeedback = false
-    @State private var showCopyThoughtsFeedback = false
-
-    private var isDarkMode: Bool {
-        colorScheme == .dark
-    }
-
-    private var hasThoughts: Bool {
-        if let thoughts = message.thoughts, !thoughts.isEmpty {
-            return true
-        }
-        return message.content.hasPrefix("<think>")
-    }
-
-    private var thoughtsContent: String? {
-        if let thoughts = message.thoughts, !thoughts.isEmpty {
-            return thoughts
-        }
-        if message.content.hasPrefix("<think>") {
-            let tagPrefix = "<think>"
-            let tagSuffix = "</think>"
-            let start = message.content.index(message.content.startIndex, offsetBy: tagPrefix.count)
-
-            if let endTagRange = message.content.range(of: tagSuffix, range: start..<message.content.endIndex) {
-                return String(message.content[start..<endTagRange.lowerBound])
-            } else {
-                return String(message.content[start...])
-            }
-        }
-        return nil
-    }
-
-    private var responseContent: String {
-        if message.thoughts != nil {
-        return message.content.hasPrefix("<think>") ? "" : message.content
-        }
-        if message.content.hasPrefix("<think>") {
-            let tagSuffix = "</think>"
-            if let endTagRange = message.content.range(of: tagSuffix) {
-                return String(message.content[endTagRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
-        return message.content
-    }
-
-    private var fullRawContent: String {
-        if let thoughts = thoughtsContent, !thoughts.isEmpty {
-            if !responseContent.isEmpty {
-                return thoughts + "\n\n" + responseContent
-            }
-            return thoughts
-        }
-        return responseContent
-    }
-
-    private var sheetBackground: Color {
-        isDarkMode ? Color(hex: "161616") : Color(UIColor.systemGroupedBackground)
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                SelectableTextView(text: fullRawContent)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.horizontal, 20)
-
-                Divider()
-
-                VStack(spacing: 10) {
-                    copyButton(
-                        action: copyAll,
-                        icon: showCopyAllFeedback ? "checkmark" : "doc.on.doc",
-                        label: showCopyAllFeedback ? "Copied All!" : "Copy All"
-                    )
-
-                    if hasThoughts && !responseContent.isEmpty {
-                        copyButton(
-                            action: copyResponse,
-                            icon: showCopyResponseFeedback ? "checkmark" : "text.quote",
-                            label: showCopyResponseFeedback ? "Copied Response!" : "Copy Response"
-                        )
-                    }
-
-                    if hasThoughts {
-                        copyButton(
-                            action: copyThoughts,
-                            icon: showCopyThoughtsFeedback ? "checkmark" : "brain",
-                            label: showCopyThoughtsFeedback ? "Copied Thoughts!" : "Copy Thoughts"
-                        )
-                    }
-                }
-                .padding(20)
-            }
-            .background(sheetBackground)
-            .navigationTitle("Raw Content")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .medium))
-                    }
-                }
-            }
-        }
-    }
-
-    private func copyButton(action: @escaping () -> Void, icon: String, label: String) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                Text(label)
-            }
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Color.brandAccentDark)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
-    }
-
-    private func copyAll() {
-        UIPasteboard.general.string = fullRawContent
-        withAnimation {
-            showCopyAllFeedback = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            withAnimation {
-                showCopyAllFeedback = false
-            }
-        }
-    }
-
-    private func copyResponse() {
-        UIPasteboard.general.string = responseContent
-        withAnimation {
-            showCopyResponseFeedback = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            withAnimation {
-                showCopyResponseFeedback = false
-            }
-        }
-    }
-
-    private func copyThoughts() {
-        if let thoughts = thoughtsContent {
-            UIPasteboard.general.string = thoughts
-            withAnimation {
-                showCopyThoughtsFeedback = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                withAnimation {
-                    showCopyThoughtsFeedback = false
-                }
-            }
-        }
     }
 }
 

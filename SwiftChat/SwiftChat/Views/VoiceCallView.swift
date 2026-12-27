@@ -84,8 +84,13 @@ private struct CallScreen: View {
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .top) { controls }
-        .safeAreaInset(edge: .bottom) { hint }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 14) {
+                hint
+                controls
+            }
+            .padding(.bottom, 12)
+        }
         .onChange(of: speaker.spokenLength) { wordPulse.toggle() }
         .sensoryFeedback(.selection, trigger: call.isMuted)
         .sensoryFeedback(trigger: call.phase) { _, phase in
@@ -93,7 +98,7 @@ private struct CallScreen: View {
         }
     }
 
-    /// Native Liquid Glass controls: mute on the left, hang up on the right.
+    /// Native Liquid Glass controls, within reach of the thumb: mute on the left, hang up on the right.
     private var controls: some View {
         HStack {
             // Filled while muted, so it is clear at a glance that Makima cannot hear.
@@ -104,7 +109,7 @@ private struct CallScreen: View {
             Button("Colgar", systemImage: "phone.down.fill", action: call.hangUp)
                 .buttonStyle(CallButtonStyle(tint: isHangingUp ? .red : nil, pressedTint: .red))
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 36)
     }
 
     @ViewBuilder
@@ -137,7 +142,6 @@ private struct CallScreen: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white.opacity(0.55))
                 .padding(.horizontal, 32)
-                .padding(.bottom, 8)
         }
     }
 
@@ -174,9 +178,9 @@ private struct CallButtonStyle: ButtonStyle {
         let color = configuration.isPressed ? pressedTint ?? tint : tint
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.system(size: 19, weight: .semibold))
+            .font(.system(size: 23, weight: .semibold))
             .foregroundStyle(icon)
-            .frame(width: 52, height: 52)
+            .frame(width: 64, height: 64)
             .contentShape(Circle())
             .glassEffect(.regular.tint(color).interactive(), in: Circle())
             .animation(.easeOut(duration: 0.12), value: color)

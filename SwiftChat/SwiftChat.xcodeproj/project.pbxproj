@@ -12,6 +12,7 @@
 		AA000003AAAA000300000003 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = AA000013AAAA001300000013 /* SwiftMath */; };
 		AA000041AAAA004100000041 /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA000042AAAA004200000042 /* ThinkingOrbsKit */; };
 		AB000044AAAA004400000044 /* SafeSFSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = AB000045AAAA004500000045 /* SafeSFSymbols */; };
+		C0A11AC71000000000000001 /* MakimaCallActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0A11AC71000000000000002 /* MakimaCallActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -29,12 +30,34 @@
 			remoteGlobalIDString = 99304C7D2F743BED00E4DDD0;
 			remoteInfo = SwiftChat;
 		};
+		C0A11AC71000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 99304C762F743BED00E4DDD0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0A11AC71000000000000004;
+			remoteInfo = MakimaCallActivity;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0A11AC71000000000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0A11AC71000000000000001 /* MakimaCallActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		99304C7E2F743BED00E4DDD0 /* SwiftChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		99304C8B2F743BEE00E4DDD0 /* SwiftChatTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftChatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		99304C952F743BEE00E4DDD0 /* SwiftChatUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftChatUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A11AC71000000000000002 /* MakimaCallActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MakimaCallActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -44,6 +67,13 @@
 				Info.plist,
 			);
 			target = 99304C7D2F743BED00E4DDD0 /* SwiftChat */;
+		};
+		C0A11AC71000000000000006 /* Exceptions for "MakimaCallActivity" folder in "MakimaCallActivity" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C0A11AC71000000000000004 /* MakimaCallActivity */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -64,6 +94,19 @@
 		99304C982F743BEE00E4DDD0 /* SwiftChatUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = SwiftChatUITests;
+			sourceTree = "<group>";
+		};
+		C0A11AC71000000000000007 /* MakimaCallActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C0A11AC71000000000000006 /* Exceptions for "MakimaCallActivity" folder in "MakimaCallActivity" target */,
+			);
+			path = MakimaCallActivity;
+			sourceTree = "<group>";
+		};
+		C0A11AC71000000000000008 /* MakimaCallShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MakimaCallShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -95,6 +138,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0A11AC71000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -102,6 +152,8 @@
 			isa = PBXGroup;
 			children = (
 				99304C802F743BED00E4DDD0 /* SwiftChat */,
+				C0A11AC71000000000000008 /* MakimaCallShared */,
+				C0A11AC71000000000000007 /* MakimaCallActivity */,
 				99304C8E2F743BEE00E4DDD0 /* SwiftChatTests */,
 				99304C982F743BEE00E4DDD0 /* SwiftChatUITests */,
 				99304C7F2F743BED00E4DDD0 /* Products */,
@@ -114,6 +166,7 @@
 				99304C7E2F743BED00E4DDD0 /* SwiftChat.app */,
 				99304C8B2F743BEE00E4DDD0 /* SwiftChatTests.xctest */,
 				99304C952F743BEE00E4DDD0 /* SwiftChatUITests.xctest */,
+				C0A11AC71000000000000002 /* MakimaCallActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -128,13 +181,16 @@
 				99304C7A2F743BED00E4DDD0 /* Sources */,
 				99304C7B2F743BED00E4DDD0 /* Frameworks */,
 				99304C7C2F743BED00E4DDD0 /* Resources */,
+				C0A11AC71000000000000005 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C0A11AC7100000000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				99304C802F743BED00E4DDD0 /* SwiftChat */,
+				C0A11AC71000000000000008 /* MakimaCallShared */,
 			);
 			name = SwiftChat;
 			packageProductDependencies = (
@@ -194,6 +250,29 @@
 			productReference = 99304C952F743BEE00E4DDD0 /* SwiftChatUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		C0A11AC71000000000000004 /* MakimaCallActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A11AC7100000000000000D /* Build configuration list for PBXNativeTarget "MakimaCallActivity" */;
+			buildPhases = (
+				C0A11AC7100000000000000B /* Sources */,
+				C0A11AC71000000000000009 /* Frameworks */,
+				C0A11AC7100000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0A11AC71000000000000007 /* MakimaCallActivity */,
+				C0A11AC71000000000000008 /* MakimaCallShared */,
+			);
+			name = MakimaCallActivity;
+			packageProductDependencies = (
+			);
+			productName = MakimaCallActivity;
+			productReference = C0A11AC71000000000000002 /* MakimaCallActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -240,6 +319,7 @@
 			projectRoot = "";
 			targets = (
 				99304C7D2F743BED00E4DDD0 /* SwiftChat */,
+				C0A11AC71000000000000004 /* MakimaCallActivity */,
 				99304C8A2F743BEE00E4DDD0 /* SwiftChatTests */,
 				99304C942F743BEE00E4DDD0 /* SwiftChatUITests */,
 			);
@@ -262,6 +342,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		99304C932F743BEE00E4DDD0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A11AC7100000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -292,6 +379,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0A11AC7100000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -304,6 +398,11 @@
 			isa = PBXTargetDependency;
 			target = 99304C7D2F743BED00E4DDD0 /* SwiftChat */;
 			targetProxy = 99304C962F743BEE00E4DDD0 /* PBXContainerItemProxy */;
+		};
+		C0A11AC7100000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0A11AC71000000000000004 /* MakimaCallActivity */;
+			targetProxy = C0A11AC71000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -640,6 +739,66 @@
 			};
 			name = Release;
 		};
+		C0A11AC7100000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MakimaCallActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Makima;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.3s.Makima.CallActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0A11AC7100000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MakimaCallActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Makima;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.3s.Makima.CallActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -675,6 +834,15 @@
 			buildConfigurations = (
 				99304CA62F743BEE00E4DDD0 /* Debug */,
 				99304CA72F743BEE00E4DDD0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0A11AC7100000000000000D /* Build configuration list for PBXNativeTarget "MakimaCallActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A11AC7100000000000000E /* Debug */,
+				C0A11AC7100000000000000F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

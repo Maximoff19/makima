@@ -23,13 +23,15 @@ final class VoiceCallModel: ObservableObject {
 
     /// While muted the microphone is really off, not just ignored.
     @Published private(set) var isMuted = false
-    /// True once hung up.
+    /// True once hung up, from the screen or from the Live Activity.
     @Published private(set) var isOver = false
 
     let speaker = SpeechSpeaker()
     private let recorder = AudioRecorder(isInCall: true)
     private let silence = SilentPlayer()
     private weak var chat: ChatViewModel?
+    private let activity = CallActivity()
+    private var activityUpdates: AnyCancellable?
     private var loop: Task<Void, Never>?
     private var endTurnRequested = false
     private var fillers = CallFillers()
@@ -42,6 +44,14 @@ final class VoiceCallModel: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
         self.chat = chat
         chat.callStarted()
+        activity.start()
+        CallControls.toggleMute = { [weak self] in self?.toggleMute() }
+        CallControls.hangUp = { [weak self] in self?.hangUp() }
+        activityUpdates = $phase.combineLatest($isMuted)
+            .map { CallActivity.state(for: $0, isMuted: $1) }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [activity] in activity.show($0) }
         loop = Task { [weak self] in await self?.run(chat: chat) }
     }
 
@@ -54,6 +64,10 @@ final class VoiceCallModel: ObservableObject {
         speaker.stop()
         silence.stop()
         recorder.endCall()
+        activityUpdates = nil
+        activity.end()
+        CallControls.toggleMute = nil
+        CallControls.hangUp = nil
         // Last: it gives the audio session back to the chat.
         chat?.callEnded()
         UIApplication.shared.isIdleTimerDisabled = false

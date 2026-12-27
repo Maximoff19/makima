@@ -77,6 +77,8 @@ struct MessageScrollView: View {
                 }
                 .coordinateSpace(name: scrollSpace)
                 .scrollDismissesKeyboard(.interactively)
+                // Set here, on the scroll view itself: messages blur out under the title and the input.
+                .scrollEdgeEffectStyle(.soft, for: .all)
                 // Anchor to the bottom from the very first layout. A programmatic
                 // scrollTo on .onAppear is unreliable here because a LazyVStack has
                 // not measured its rows yet, so the anchor does not exist and the

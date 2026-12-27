@@ -19,6 +19,8 @@ struct SwiftChatApp: App {
             // Lets Makima notify the user when a streamed answer finishes.
             NotificationService.requestAuthorization()
             NotificationService.removeLegacyAgendaReminders()
+            // A call that crashed can leave its notification behind.
+            Task { await CallControls.endActivities() }
             BackgroundAudioController.shared.refresh()
         }
     }
