@@ -63,9 +63,9 @@ private struct CallScreen: View {
 
             VStack(spacing: 0) {
                 Button(action: call.takeTurn) {
-                    TalkingPortrait(isTalking: speaker.isAudible && !reduceMotion)
+                    AsciiPortrait(isTalking: speaker.isAudible && !reduceMotion)
                         .frame(maxWidth: 440)
-                        // Its background is black: only the figure adds light over the glow.
+                        // The characters only add light over the glow.
                         .blendMode(.screen)
                         .scaleEffect(reduceMotion ? 1 : 1 + 0.03 * energy)
                         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: energy)
