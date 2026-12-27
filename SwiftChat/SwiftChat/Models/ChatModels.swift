@@ -31,6 +31,8 @@ struct Chat: Identifiable, Codable {
     var language: String?
     /// A temporary chat is discarded instead of being kept in the chat list.
     var isTemporary: Bool = false
+    /// The model that answers this chat; nil until the first message means the default one.
+    var aiModel: String?
 
     // Computed properties
     var isBlankChat: Bool {
@@ -117,7 +119,7 @@ struct Chat: Identifiable, Codable {
     // MARK: - Codable Implementation
 
     enum CodingKeys: String, CodingKey {
-        case id, title, titleState, messages, createdAt, modelType, language, isTemporary, pendingResponse
+        case id, title, titleState, messages, createdAt, modelType, language, isTemporary, pendingResponse, aiModel
     }
 
     init(from decoder: Decoder) throws {
@@ -134,6 +136,7 @@ struct Chat: Identifiable, Codable {
         language = try container.decodeIfPresent(String.self, forKey: .language)
         // Older payloads predate temporary chats, so absence means a regular saved chat.
         isTemporary = try container.decodeIfPresent(Bool.self, forKey: .isTemporary) ?? false
+        aiModel = try container.decodeIfPresent(String.self, forKey: .aiModel)
     }
 
     // MARK: - Haptic Feedback Methods

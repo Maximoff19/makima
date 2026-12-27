@@ -14,6 +14,7 @@ import SwiftUI
 struct ChatContainer: View {
     @EnvironmentObject private var viewModel: SwiftChat.ChatViewModel
     @ObservedObject private var settings = SettingsManager.shared
+    @ObservedObject private var catalog = ModelCatalog.shared
 
     @State private var isShowingHistory = false
     @State private var isSearchingChats = false
@@ -111,22 +112,26 @@ struct ChatContainer: View {
     /// The model that answers, always in sight, with the chat's title under it.
     private var modePicker: some View {
         Menu {
-            Picker("Modelo", selection: $settings.responseMode) {
-                ForEach(FastModelChoice.allCases, id: \.self) { mode in
-                    Label {
-                        Text(mode.name)
-                        Text(mode.detail)
-                    } icon: {
-                        Image(systemName: mode.icon)
+            Section(viewModel.messages.isEmpty ? "Modelo de este chat" : "Otra IA abre un chat nuevo") {
+                ForEach(catalog.engines.filter(\.ready)) { engine in
+                    Menu(engine.name) {
+                        Picker(engine.name, selection: activeModel) {
+                            ForEach(engine.models) { model in
+                                VStack {
+                                    Text(model.name)
+                                    Text(model.detail)
+                                }
+                                .tag(model.id)
+                            }
+                        }
+                        .pickerStyle(.inline)
                     }
-                    .tag(mode)
                 }
             }
-            .pickerStyle(.inline)
         } label: {
             VStack(spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(settings.responseMode.name).font(.headline)
+                    Text(catalog.model(viewModel.activeModelID).name).font(.headline)
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
                         .opacity(0.6)
@@ -143,7 +148,15 @@ struct ChatContainer: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Response model")
-        .accessibilityValue(settings.responseMode.name)
+        .accessibilityValue(catalog.model(viewModel.activeModelID).name)
+        .task { await catalog.refresh() }
+    }
+
+    private var activeModel: Binding<String> {
+        Binding { viewModel.activeModelID } set: { id in
+            // The draft stays in the input: it is what the new chat will send.
+            viewModel.useModel(id)
+        }
     }
 
     // MARK: - History drawer

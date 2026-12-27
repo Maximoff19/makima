@@ -140,10 +140,29 @@ class ChatViewModel: ObservableObject {
 
     // MARK: - Chat Management
 
+    /// The model that answers the open chat, or that will answer its first message.
+    var activeModelID: String { currentChat?.aiModel ?? SettingsManager.shared.defaultModelID }
+
+    /// A chat moves freely between the models of its AI. Another AI opens a new chat.
+    func useModel(_ id: String) {
+        guard id != activeModelID else { return }
+        let catalog = ModelCatalog.shared
+        if currentChat?.isBlankChat != true, catalog.engine(of: id) != catalog.engine(of: activeModelID) {
+            createNewChat(focusInput: false)
+        }
+        guard var chat = currentChat else { return }
+        chat.aiModel = id
+        replaceChat(chat)
+        currentChat = chat
+        persistChats()
+    }
+
     func createNewChat(language: String? = nil, modelType: ModelType? = nil, focusInput: Bool = true) {
         // Check if we already have a blank chat. Temporary chats are excluded: reusing one here
         // would silently turn a normal new chat into a throwaway session.
-        if let existing = chats.first(where: { $0.isBlankChat && !$0.isTemporary }) {
+        if var existing = chats.first(where: { $0.isBlankChat && !$0.isTemporary }) {
+            existing.aiModel = nil  // Back to the default model.
+            replaceChat(existing)
             selectChat(existing)
             shouldFocusInput = focusInput
             return
@@ -190,6 +209,7 @@ class ChatViewModel: ObservableObject {
     func closeTemporaryChat() {
         guard let temporary = temporaryChat else { return }
         if isLoading { cancelGeneration() }
+        ChatArchive.delete(chatID: temporary.id)
         chats.removeAll { $0.id == temporary.id }
         if let first = savedChats.first {
             currentChat = first
@@ -204,6 +224,7 @@ class ChatViewModel: ObservableObject {
            let temporary = temporaryChat,
            temporary.id != chat.id,
            !temporary.hasActiveStream {
+            ChatArchive.delete(chatID: temporary.id)
             chats.removeAll { $0.id == temporary.id }
         }
 
@@ -259,17 +280,23 @@ class ChatViewModel: ObservableObject {
 
     // MARK: - Message Sending
 
-    /// True during a voice call: replies come from Haiku, short and ready to be read aloud.
+    /// True during a voice call: replies are short and ready to be read aloud. A call
+    /// uses the fast model of the chat's AI and gives the chat its own model back at the end.
     private(set) var isInCall = false
+    private var modelBeforeCall: String?
 
     func callStarted() {
         // The call owns the audio session and speaks for itself.
         VoicePlaybackService.shared.isSuspended = true
         isInCall = true
+        modelBeforeCall = activeModelID
+        useModel(ModelCatalog.shared.fastModel(for: activeModelID))
     }
 
     func callEnded() {
         isInCall = false
+        if let modelBeforeCall { useModel(modelBeforeCall) }
+        modelBeforeCall = nil
         VoicePlaybackService.shared.isSuspended = false
         BackgroundAudioController.shared.refresh()
         // An answer still on its way is handed over as if the app had just left the screen.
@@ -472,6 +499,7 @@ class ChatViewModel: ObservableObject {
 
         if var chat = chats.first(where: { $0.id == (pending?.chatID ?? currentChat?.id) }) {
             chat.hasActiveStream = true
+            chat.aiModel = chat.aiModel ?? SettingsManager.shared.defaultModelID
             replaceChat(chat)
             if currentChat?.id == chat.id { currentChat = chat }
         }
@@ -513,10 +541,7 @@ class ChatViewModel: ObservableObject {
                 }
 
                 let settingsManager = SettingsManager.shared
-                // The gateway resolves "makima-fast" to MAKIMA_FAST_MODEL. If the VPS has no
-                // lighter model configured it answers 400, so the toggle must stay off there.
-                let modelId = isInCall ? FastModel.requestId : settingsManager.superModeEnabled ? SuperModel.requestId :
-                    (settingsManager.lightweightModelMode ? FastModel.requestId : streamModel.modelName)
+                let modelId = streamChat.aiModel ?? settingsManager.defaultModelID
 
                 var systemPrompt: String
                 if settingsManager.isUsingCustomPrompt && !settingsManager.customSystemPrompt.isEmpty {

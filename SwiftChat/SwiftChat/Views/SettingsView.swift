@@ -2,11 +2,13 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings = SettingsManager.shared
+    @ObservedObject private var catalog = ModelCatalog.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
+                modelSection
                 appearanceSection
                 voiceSection
                 behaviourSection
@@ -26,6 +28,44 @@ struct SettingsView: View {
         }
         .tint(SettingsManager.shared.accentColor)
         .preferredColorScheme(.dark)
+    }
+
+    // MARK: Model
+
+    private var modelSection: some View {
+        Section {
+            ForEach(catalog.engines) { engine in
+                DisclosureGroup {
+                    ForEach(engine.models) { model in
+                        Button { settings.defaultModelID = model.id } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(model.name)
+                                    Text(model.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if settings.defaultModelID == model.id {
+                                    Image(systemName: "checkmark").foregroundStyle(settings.accentColor)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(settings.defaultModelID == model.id ? .isSelected : [])
+                    }
+                    .disabled(!engine.ready)
+                } label: {
+                    LabeledContent(engine.name) {
+                        Text(engine.ready ? (engine.models.first { $0.id == settings.defaultModelID }?.name ?? "") : "Sin conectar")
+                    }
+                }
+            }
+        } header: {
+            Text("IA para chats nuevos")
+        } footer: {
+            Text("Cada chat usa una sola IA y puede cambiar entre sus modelos desde el nombre de arriba. Las llamadas usan el modelo rápido de esa misma IA.")
+        }
+        .task { await catalog.refresh() }
     }
 
     // MARK: Appearance
@@ -91,12 +131,10 @@ struct SettingsView: View {
         Section {
             Toggle("Continuar en segundo plano", isOn: $settings.backgroundAudioEnabled)
             Toggle("Modo rápido (sin búsqueda web)", isOn: $settings.fastMode)
-            Toggle("Modelo ligero (respuesta más rápida)", isOn: $settings.lightweightModelMode)
-            Toggle("Modo Super (Claude Opus)", isOn: $settings.superModeEnabled)
         } header: {
             Text("Comportamiento")
         } footer: {
-            Text("El modo rápido omite la búsqueda web. El modelo ligero usa Claude Haiku. El modo Super usa Claude Opus en un espacio aislado del VPS; el modelo ligero y Super son excluyentes.")
+            Text("El modo rápido omite la búsqueda web.")
         }
     }
 
@@ -104,15 +142,13 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Modelo", value: "Claude Sonnet")
-            LabeledContent("Fast", value: "Claude Haiku")
-            LabeledContent("Llamadas", value: "Claude Haiku")
+            LabeledContent("Llamadas", value: catalog.model(catalog.fastModel(for: settings.defaultModelID)).name)
             LabeledContent("Dictado", value: "Apple, en el iPhone")
             LabeledContent("Memoria", value: "Engram")
         } header: {
             Text("Motor")
         } footer: {
-            Text("Todos los modos usan Claude Code en tu VPS: Normal con Sonnet, Fast con Haiku y Super con Opus. Las llamadas siempre usan Haiku.")
+            Text("Claude Code, Codex y OpenCode corren en tu VPS. Al eliminar un chat también se borra su sesión del servidor.")
         }
     }
 }

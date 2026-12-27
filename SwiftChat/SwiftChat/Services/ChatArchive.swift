@@ -61,7 +61,8 @@ final class ChatArchive {
             id: chat.id,
             title: chat.title == Chat.placeholderTitle ? "Conversación" : chat.title,
             updatedAt: chat.createdAt,
-            transcript: transcript
+            transcript: transcript,
+            model: chat.aiModel
         )
 
         var request = URLRequest(url: URL(string: "https://\(AppConfig.shared.apiHost)/v1/history")!)
@@ -94,13 +95,15 @@ final class ChatArchive {
                 let body = line.hasPrefix("Makima: ") ? String(line.dropFirst(8)) : String(line.dropFirst(8))
                 return Message(role: isUser ? .user : .assistant, content: body)
             }
-            return Chat.create(
+            var chat = Chat.create(
                 id: upload.id,
                 title: upload.title,
                 messages: restored,
                 createdAt: upload.updatedAt,
                 modelType: AppConfig.shared.availableModels.first
             )
+            chat.aiModel = upload.model
+            return chat
         }
     }
 
@@ -141,4 +144,5 @@ struct ChatUpload: Codable {
     let title: String
     let updatedAt: Date
     let transcript: [String]
+    var model: String?
 }

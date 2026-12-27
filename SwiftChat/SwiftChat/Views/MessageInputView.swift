@@ -214,11 +214,8 @@ struct MessageInputView: View {
     // MARK: - Response mode
 
     private var placeholder: String {
-        switch settings.responseMode {
-        case .standard: "Mensaje"
-        case .lightweight: "Mensaje · Fast"
-        case .superMode: "Mensaje · Super"
-        }
+        let id = viewModel.activeModelID
+        return id == AIModel.standardID ? "Mensaje" : "Mensaje · \(ModelCatalog.shared.model(id).name)"
     }
 
     // MARK: - Sending

@@ -69,20 +69,9 @@ class SettingsManager: ObservableObject {
         didSet { UserDefaults.standard.set(fastMode, forKey: "makima.fastMode") }
     }
 
-    /// Routes replies through the gateway's lighter model instead of the main one.
-    /// Distinct from `fastMode`, which only skips web search on the same model.
-    @Published var lightweightModelMode: Bool {
-        didSet {
-            UserDefaults.standard.set(lightweightModelMode, forKey: "makima.lightweightModel")
-            if lightweightModelMode { superModeEnabled = false }
-        }
-    }
-
-    @Published var superModeEnabled: Bool {
-        didSet {
-            UserDefaults.standard.set(superModeEnabled, forKey: "makima.superMode")
-            if superModeEnabled { lightweightModelMode = false }
-        }
+    /// The model that new chats start with. Each chat then keeps its own.
+    @Published var defaultModelID: String {
+        didSet { UserDefaults.standard.set(defaultModelID, forKey: "makima.defaultModel") }
     }
 
     static let accentPresets: [(name: String, hex: String)] = [
@@ -114,9 +103,10 @@ class SettingsManager: ObservableObject {
         self.orbCaptionsEnabled = UserDefaults.standard.object(forKey: "makima.orbCaptions") as? Bool ?? true
         self.backgroundAudioEnabled = UserDefaults.standard.object(forKey: "makima.backgroundAudio") as? Bool ?? true
         self.fastMode = UserDefaults.standard.object(forKey: "makima.fastMode") as? Bool ?? false
-        // Off by default: the gateway rejects "makima-fast" unless MAKIMA_FAST_MODEL is set.
-        self.lightweightModelMode = UserDefaults.standard.object(forKey: "makima.lightweightModel") as? Bool ?? false
-        self.superModeEnabled = UserDefaults.standard.object(forKey: "makima.superMode") as? Bool ?? false
+        // Before engines existed the choice was stored as two switches.
+        self.defaultModelID = UserDefaults.standard.string(forKey: "makima.defaultModel")
+            ?? (UserDefaults.standard.bool(forKey: "makima.superMode") ? "makima-super"
+                : UserDefaults.standard.bool(forKey: "makima.lightweightModel") ? AIModel.fastID : AIModel.standardID)
         self.transcriptionLanguage = UserDefaults.standard.string(forKey: "transcriptionLanguage") ?? "auto"
         self.isUsingCustomPrompt = UserDefaults.standard.object(forKey: "isUsingCustomPrompt") as? Bool ?? false
         self.customSystemPrompt = UserDefaults.standard.string(forKey: "customSystemPrompt") ?? ""
