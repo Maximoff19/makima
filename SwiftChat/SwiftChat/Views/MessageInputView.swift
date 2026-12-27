@@ -98,13 +98,12 @@ struct MessageInputView: View {
                 viewModel.addDocumentAttachment(url: url, fileName: fileName)
             }
         }
-        .fullScreenCover(isPresented: $showCamera) {
-            CameraPickerView { image in
+        .sheet(isPresented: $showCamera) {
+            CameraSheet { image in
                 if let data = image.jpegData(compressionQuality: CGFloat(Constants.Attachments.imageCompressionQuality)) {
                     viewModel.addImageAttachment(data: data, fileName: "Camera Photo.jpg")
                 }
             }
-            .ignoresSafeArea()
         }
         .alert("Cámara", isPresented: $showCameraPermissionAlert) {
             Button("Abrir Ajustes") {

@@ -16,6 +16,7 @@ The SwiftUI app of [Makima](../README.md). It is a modified derivative of [Swift
 | `SwiftChat/Config` | Gateway address, settings and the model catalog |
 | `SwiftChat/ViewModels/ChatViewModel.swift` | Chats, streaming and slash command actions |
 | `SwiftChat/Views/MessageInputView.swift` | Input bar: attachments, dictation, call and send |
+| `SwiftChat/Views/CameraSheet.swift` | Camera in a bottom sheet. It crops the photo to what the preview shows |
 | `SwiftChat/Views/SlashCommands.swift` | Slash commands, their list and the `/btw` card |
 | `SwiftChat/Views/VoiceCallView.swift` | Call screen |
 | `SwiftChat/Views/AsciiPortrait.swift` | Portrait drawn with characters from `makima-portrait.txt` |
@@ -30,6 +31,23 @@ The SwiftUI app of [Makima](../README.md). It is a modified derivative of [Swift
 | `MakimaCallActivity` | Live Activities for calls, work in progress and approvals |
 | `MakimaCallShared` | State and button actions shared by the app and the Live Activities |
 | `Vendor/ThinkingOrbsKit` | Local package with the thinking animation |
+
+### From a message to the screen
+
+```mermaid
+flowchart TD
+    Input["MessageInputView"] --> VM["ChatViewModel"]
+    VM -->|"streams"| Gateway
+    Gateway --> VM --> Messages["MessageView"]
+    Messages --> Charts["ChartBlockView"]
+    Messages --> Card["CalendarBlockView"]
+    VM --> Calendar["PhoneCalendar<br>saves once"]
+    Gateway -->|"app closed"| Watcher["ResponseWatcher"]
+    Watcher -->|"answers"| VM
+    Watcher -->|"approvals, alerts, tasks"| Inbox
+    Inbox --> Approval["ApprovalCard and<br>Live Activity"]
+    Inbox -->|"new chats"| VM
+```
 
 ## Good to know
 

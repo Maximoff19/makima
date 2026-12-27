@@ -10,6 +10,10 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/images/call.gif" alt="A call with Makima: her portrait drawn in characters, speaking over a red aurora" width="300">
+</p>
+
 ## What is Makima?
 
 Makima is a personal assistant for iPhone, backed by a server you host. You write or call, and an agent on your server does the work: it answers, edits code, checks your VPS, runs tasks on a schedule and saves events in your calendar. Each chat runs on Claude, Codex or OpenCode.
@@ -23,11 +27,17 @@ The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan
 ### Talk
 
 - **Chat:** streaming answers, history, images and documents, and steps that show what the agent is doing.
+- **Camera:** take a photo from a bottom sheet, without leaving the chat.
 - **Voice calls:** hands-free, with a portrait drawn in characters whose mouth moves while Makima speaks, a live transcript and sound waves over a red aurora. The lock screen and Dynamic Island show a timer, mute and hang up.
 - **Dictation:** transcribed on the iPhone, in Spanish and English.
 - **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine and can switch between its models at any time. Calls use that engine's fast model.
 - **Charts:** line, area, bar and pie charts drawn by the app from the answer.
 - **Memory:** Engram keeps selected memories apart from the chat history.
+
+<p align="center">
+  <img src="docs/images/charts.png" alt="An area chart of CPU use and a bar chart of network traffic, drawn by the app" width="720">
+  <br><sub>Charts drawn by the app, with sample data.</sub>
+</p>
 
 ### Work without you
 
@@ -36,9 +46,39 @@ The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan
 - **Server alerts:** a container goes down, a deployment fails, or the disk or memory fills up. The alert brings a diagnosis and a button to fix it.
 - **Calendar and Reminders:** ask for an event or a reminder and the app saves it on the iPhone. It only creates; it does not read, change or delete what is there.
 
+<p align="center">
+  <img src="docs/images/calendar.png" alt="Card of a dentist appointment, saved in Calendar" width="370">
+</p>
+
 ### Ask first
 
 When the agent is about to do something dangerous, the command waits on the server until you answer. The request looks like the call notification, with **Aprobar** and **Declinar**. Approving on a locked iPhone needs Face ID or the passcode. Without an answer in eight minutes, nothing runs.
+
+<p align="center">
+  <img src="docs/images/approval.png" alt="Request to restart a container, with the buttons Declinar and Aprobar" width="370">
+</p>
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant App as iPhone
+    participant Gateway
+    participant Gate as Approval gate
+    participant Server
+    Gate->>Gate: Is this command dangerous?
+    Gate->>Gateway: Ask for approval
+    Gateway->>App: Show the request
+    App->>You: Aprobar or Declinar
+    alt You approve
+        You->>App: Aprobar
+        App->>Gateway: Approved
+        Gateway-->>Gate: Approved
+        Gate->>Server: Run the command
+    else You decline, or 8 minutes pass
+        Gateway-->>Gate: Not approved
+        Gate->>Gate: Run nothing
+    end
+```
 
 | Mode | What needs your approval |
 | --- | --- |
@@ -64,18 +104,42 @@ The server's skills appear in the same list and are sent as `/<skill>`.
 
 ## How it works
 
-```text
- iPhone app (SwiftUI)
-     │  HTTPS + bearer token
-     ▼
- Gateway (FastAPI) ──── Agent runner: Claude Code, Codex, OpenCode
-     │                       └── approval gate ── servers, GitHub
-     ├── Engram      memory
-     ├── voice       ElevenLabs for calls (optional)
-     └── SQLite      answers, notices, scheduled tasks
+```mermaid
+flowchart LR
+    App["iPhone app<br>SwiftUI"] -->|"HTTPS + token"| Gateway["Gateway<br>FastAPI"]
+    Gateway --> Runner["Agent runner"]
+    Runner --> Engines["Claude Code<br>Codex<br>OpenCode"]
+    Runner --> Gate{"Approval<br>gate"}
+    Gate --> Targets["Your servers<br>GitHub"]
+    Gateway --> Memory[("Engram<br>memory")]
+    Gateway --> Data[("SQLite<br>answers, notices, tasks")]
+    Gateway -.->|optional| Voice["ElevenLabs<br>call voice"]
 ```
 
-Answers keep going on the server when the app closes. A background download ends when there is something new, wakes the app and shows the notification. Two limits come from iOS:
+### Notifications with the app closed
+
+Answers keep going on the server when the app closes. A background download ends when there is something new, wakes the app and shows the notification.
+
+```mermaid
+flowchart LR
+    Answer["Finished answer"] --> Gateway
+    Task["Scheduled task"] --> Gateway
+    Alert["Server alert"] --> Gateway
+    Approval["Approval request"] --> Gateway
+    Gateway --> Key{"APNs key<br>on the server?"}
+    Key -->|Yes| Push["Apple push<br>immediate"]
+    Key -->|No| Download["Background download<br>iOS may delay it"]
+    Push --> Phone["Your iPhone"]
+    Download --> Phone
+```
+
+If you leave while an answer is on its way, the lock screen shows that Makima is working:
+
+<p align="center">
+  <img src="docs/images/working.png" alt="Lock screen notification: Makima está trabajando" width="370">
+</p>
+
+Two limits come from iOS:
 
 - Swiping the app away in the app switcher stops these downloads. Everything loads when the app opens again.
 - iOS can delay them while the app stays closed. The app also registers for Apple push notifications, which are immediate, but the server needs an APNs key to send them.
@@ -139,6 +203,7 @@ It needs a paid Apple Developer membership, an App Store Connect app record for 
 | Path | Contents |
 | --- | --- |
 | `SwiftChat/` | The iOS app, its Live Activities and tests |
+| `docs/images/` | Pictures of this page, rendered from the app's own views |
 | `.github/workflows/` | TestFlight upload |
 | `gateway/`, `config/`, `engram/`, `whisper/`, `opencode/`, `scripts/`, `docker-compose*.yml` | The [older Ollama server](docs/ollama-server.md) |
 
