@@ -138,8 +138,18 @@ private struct ChartCard: View {
         return result
     }
 
+    /// How many horizontal labels fit side by side on an iPhone-wide chart.
+    private var labelCapacity: Int {
+        let longest = spec.labels.map(\.count).max() ?? 0
+        return max(2, 300 / (longest * 6 + 10))
+    }
+
+    private var labelsOverflow: Bool { spec.labels.count > labelCapacity }
+
+    /// Bars name categories, so they keep every label; lines and areas show evenly spaced ones.
     private var axisLabels: [String] {
-        let step = max(1, Int((Double(spec.labels.count) / 5).rounded(.up)))
+        guard spec.type != "bar", labelsOverflow else { return spec.labels }
+        let step = (spec.labels.count + labelCapacity - 1) / labelCapacity
         return stride(from: 0, to: spec.labels.count, by: step).map { spec.labels[$0] }
     }
 
@@ -176,6 +186,7 @@ private struct ChartCard: View {
             .chartForegroundStyleScale(range: Self.palette)
             .chartLegend(position: .trailing, alignment: .center)
         } else {
+            let shown = Set(axisLabels)
             Chart(points) { point in
                 switch spec.type {
                 case "line":
@@ -183,6 +194,7 @@ private struct ChartCard: View {
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(by: .value("Serie", point.series))
                         .symbol(by: .value("Serie", point.series))
+                        .symbolSize(spec.labels.count > 12 ? 0 : 36)
                 case "area":
                     AreaMark(x: .value("Etiqueta", point.label), y: .value("Valor", point.value * progress))
                         .interpolationMethod(.catmullRom)
@@ -208,9 +220,12 @@ private struct ChartCard: View {
                 }
             }
             .chartXAxis {
-                // Only a few labels fit on a phone; the points between them stay unlabeled.
-                AxisMarks(values: axisLabels) { _ in
-                    AxisValueLabel().foregroundStyle(.white.opacity(0.5))
+                // A text axis draws every category even when given fewer values, so skip them here.
+                AxisMarks(values: spec.labels) { value in
+                    if let label = value.as(String.self), shown.contains(label) {
+                        AxisValueLabel(orientation: spec.type == "bar" && labelsOverflow ? .vertical : .horizontal)
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
                 }
             }
         }

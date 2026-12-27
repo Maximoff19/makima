@@ -19,6 +19,7 @@ struct ChatListView: View {
     @State private var isAtBottom = true
     @State private var userHasScrolled = false
     @State private var isKeyboardVisible = false
+    @State private var hasHomeIndicator = false
     @State private var scrollTrigger = UUID()
     @State private var tableOpacity = 1.0
 
@@ -82,6 +83,7 @@ struct ChatListView: View {
             MessageInputView(
                 messageText: $messageText,
                 viewModel: viewModel,
+                hasHomeIndicator: hasHomeIndicator,
                 onCall: onCall
             )
             .if(UIDevice.current.userInterfaceIdiom == .pad) { view in
@@ -92,6 +94,7 @@ struct ChatListView: View {
                 }
             }
         }
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeIndicator = $0 }
         // Keyboard visibility gates the scroll-to-bottom button, so it has to be correct.
         // Only listening to will-show/will-hide was not enough: with
         // .scrollDismissesKeyboard(.interactively) a `willHide` can be missed (swipe the

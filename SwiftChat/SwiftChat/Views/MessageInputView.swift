@@ -15,6 +15,7 @@ import SwiftUI
 struct MessageInputView: View {
     @Binding var messageText: String
     @ObservedObject var viewModel: SwiftChat.ChatViewModel
+    let hasHomeIndicator: Bool
     let onCall: () -> Void
 
     @ObservedObject private var settings = SettingsManager.shared
@@ -57,7 +58,9 @@ struct MessageInputView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .padding(.bottom, 8)
+        // At rest the bar sits lower, beside the home indicator; while typing it stays above the keyboard.
+        .padding(.bottom, hasHomeIndicator && !isFocused ? -14 : 8)
+        .animation(.snappy(duration: 0.25), value: isFocused)
         .animation(.snappy(duration: 0.25), value: recorder.isRecording)
         .animation(.snappy(duration: 0.25), value: isTranscribing)
         .animation(.snappy(duration: 0.25), value: hasText)
