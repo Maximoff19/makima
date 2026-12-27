@@ -142,6 +142,16 @@ The launch screen uses a system font by default. To use **Awakenning Personal Us
 
 The font file is intentionally excluded from Git. Its personal-use license does not grant the same rights as the project's MIT license; contact the author for commercial or other non-personal use. Do not commit or redistribute it without permission.
 
+### Optional: TestFlight
+
+`.github/workflows/testflight.yml` builds, signs and uploads the tagged commit for internal testers:
+
+```sh
+git tag testflight-2 && git push origin testflight-2
+```
+
+It needs an App Store Connect app record for the app's bundle ID and four Actions secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the contents of the `.p8` file). Use a **team** key with the **Admin** role, which cloud signing requires. The build number comes from the workflow run number. These builds use the system font, because the Awakenning file is not in the repository.
+
 ### Change the assistant's personality
 
 For Normal and Fast modes, edit [`config/system-prompt.txt`](config/system-prompt.txt) on the server to describe the assistant's role, tone, language and behavior. For example:

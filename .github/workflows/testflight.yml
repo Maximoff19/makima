@@ -1,0 +1,58 @@
+name: TestFlight
+
+# Push a tag such as testflight-2 to build and upload that commit.
+on:
+  push:
+    tags: ["testflight-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ARCHIVE: ${{ github.workspace }}/build/Makima.xcarchive
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Signing happens at export. A signed archive would create a new
+      # development certificate on every run, because the machine starts empty.
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project SwiftChat/SwiftChat.xcodeproj -scheme SwiftChat \
+            -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            2>&1 | tee build-archive.log | grep -E "error:|\*\* ARCHIVE" || { tail -60 build-archive.log; exit 1; }
+          app="$ARCHIVE/Products/Applications/SwiftChat.app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -d "$app/PlugIns/MakimaCallActivity.appex"
+
+      - name: Sign and upload
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$APPLE_TEAM_ID" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::error::Built, but not uploaded: the App Store Connect secrets are missing."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+          cp .github/ExportOptions.plist build/upload.plist
+          plutil -insert teamID -string "$APPLE_TEAM_ID" build/upload.plist
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath build/upload \
+            -exportOptionsPlist build/upload.plist -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
