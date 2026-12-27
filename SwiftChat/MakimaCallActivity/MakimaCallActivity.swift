@@ -13,7 +13,8 @@ struct MakimaCallActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CallActivityAttributes.self) { context in
             HStack(spacing: 12) {
-                MakimaMark(size: 40)
+                // The mark itself is in the backdrop, under the red light.
+                Color.clear.frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("En llamada con Makima")
                         .font(.headline)
@@ -33,6 +34,9 @@ struct MakimaCallActivity: Widget {
             }
             .foregroundStyle(.white)
             .padding(16)
+            .background {
+                CallBackdrop(moment: context.state.status.moment) { MakimaMark(size: 40).padding(.leading, 16) }
+            }
             .activityBackgroundTint(.black)
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -64,6 +68,18 @@ struct MakimaCallActivity: Widget {
             } minimal: {
                 MakimaMark(size: 22)
             }
+        }
+    }
+}
+
+private extension CallStatus {
+    /// Each state shows the embers at a different point of their climb.
+    var moment: Double {
+        switch self {
+        case .connecting: 100
+        case .listening: 101.5
+        case .thinking: 103
+        case .speaking: 104.5
         }
     }
 }

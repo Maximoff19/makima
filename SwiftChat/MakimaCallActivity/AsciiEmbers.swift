@@ -2,29 +2,10 @@ import SwiftUI
 
 /// Characters that rise from the aurora like embers. Round craters open among them, with a dense
 /// rim, and everything thins out and vanishes once it leaves the light.
-struct AsciiEmbers: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var energy: Double
-
-    var body: some View {
-        // Fifteen steps a second are plenty for characters, and keep a long call cool.
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { timeline in
-            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
-            Canvas { context, size in Self.draw(in: context, size: size, time: time) }
-        }
-        // Energy only fades the layer: redrawing it for every spoken word would be wasteful.
-        .opacity(0.18 + 0.13 * energy)
-        .animation(.easeInOut(duration: 0.6), value: energy)
-        .blendMode(.plusLighter)
-        .allowsHitTesting(false)
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
+enum AsciiEmbers {
     private static let ramp = [".", "·", ":", "-", "=", "+", "*", "%", "#", "@"]
     private static let cell = CGSize(width: 10, height: 13)
-    /// Share of the screen the characters can climb, and where in that climb they start to vanish.
-    private static let reach = 0.58
+    /// Where in their climb the characters start to vanish.
     private static let fadeStart = 0.22
     private static let craterCount = 7
 
@@ -33,7 +14,7 @@ struct AsciiEmbers: View {
             context.resolve(Text($0).font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Color.white))
         }
-        let height = size.height * reach
+        let height = size.height
         let craters = (0..<craterCount).map { crater($0, time: time, width: size.width, height: height) }
         var context = context
 

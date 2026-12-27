@@ -59,7 +59,7 @@ private struct CallScreen: View {
     var body: some View {
         ZStack {
             AuroraGlow(energy: energy)
-            AsciiEmbers(energy: energy)
+            AsciiWaves(energy: energy)
 
             VStack(spacing: 0) {
                 Button(action: call.takeTurn) {
