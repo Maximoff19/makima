@@ -78,6 +78,7 @@ class ChatViewModel: ObservableObject {
         }
 
         setupClient()
+        applyFinishedResponses()
         isLoading = currentChat?.pendingResponse != nil
         setupNetworkStatusObserver()
         restoreFromServerIfNeeded()
@@ -323,7 +324,7 @@ class ChatViewModel: ObservableObject {
     func deleteChat(_ id: String) {
         if let pending = chats.first(where: { $0.id == id })?.pendingResponse {
             ResponseRecovery.cancel(pending)
-            NotificationService.clearReminder(turnID: pending.turnID)
+            ResponseWatcher.shared.stop(turnID: pending.turnID)
             detachResponseTransport()
         }
         ChatArchive.delete(chatID: id)
@@ -366,6 +367,7 @@ class ChatViewModel: ObservableObject {
     func callStarted() {
         // The call owns the audio session and speaks for itself.
         VoicePlaybackService.shared.isSuspended = true
+        ResponseWatcher.shared.isMuted = true
         isInCall = true
         modelBeforeCall = activeModelID
         useModel(ModelCatalog.shared.fastModel(for: activeModelID))
@@ -373,6 +375,7 @@ class ChatViewModel: ObservableObject {
 
     func callEnded() {
         isInCall = false
+        ResponseWatcher.shared.isMuted = false
         if let modelBeforeCall { useModel(modelBeforeCall) }
         modelBeforeCall = nil
         VoicePlaybackService.shared.isSuspended = false
@@ -674,15 +677,17 @@ class ChatViewModel: ObservableObject {
                         chat.pendingResponse = PendingResponse(
                             turnID: turnID, chatID: streamChatId, messageID: assistantMessage.id,
                             host: AppConfig.shared.apiHost, request: try JSONEncoder().encode(chatQuery),
-                            startedAt: Date(), estimatedDuration: ResponseRecovery.estimatedDuration(for: modelId))
+                            startedAt: Date())
                     }
                     chat.hasActiveStream = true
                     self.replaceChat(chat)
                     if self.currentChat?.id == streamChatId { self.currentChat = chat }
                     self.persistChats()
                     if let request = chat.pendingResponse {
+                        // Before the POST, while the app is surely on screen; the server waits for the turn.
+                        ResponseWatcher.shared.watch(request)
                         // Acknowledge ownership before detaching; recovery repeats this exact POST.
-                        try await ResponseRecovery.start(request)
+                        if !request.submitted { try await ResponseRecovery.start(request) }
                         try Task.checkCancellation()
                         guard self.responseAttemptID == attemptID else { throw CancellationError() }
                         if var latest = self.chats.first(where: { $0.id == streamChatId }) {
@@ -690,8 +695,7 @@ class ChatViewModel: ObservableObject {
                             self.replaceChat(latest)
                             if self.currentChat?.id == streamChatId { self.currentChat = latest }
                             self.persistChats()
-                            if self.isApplicationBackgrounded, let confirmed = latest.pendingResponse {
-                                NotificationService.scheduleReminder(for: confirmed)
+                            if self.isApplicationBackgrounded {
                                 self.detachResponseTransport()
                                 throw CancellationError()
                             }
@@ -965,8 +969,7 @@ class ChatViewModel: ObservableObject {
                     }
                     chat.hasActiveStream = false
                     if let finished = chat.pendingResponse {
-                        NotificationService.clearReminder(turnID: finished.turnID)
-                        ResponseRecovery.recordDuration(finished, model: chatQuery.model)
+                        ResponseWatcher.shared.stop(turnID: finished.turnID)
                     }
                     chat.pendingResponse = nil
 
@@ -1006,30 +1009,7 @@ class ChatViewModel: ObservableObject {
                     self.recoveryRetryCount = 0
                     self.persistChats()
                     VoicePlaybackService.shared.finishStreaming()
-                    if !self.isInCall {
-                        NotificationService.notifyResponseFinished(
-                            preview: chat.messages.last(where: { $0.role == .assistant })?.content,
-                            chatID: streamChatId
-                        )
-                    }
-                    Task { await ChatArchive.sync(chat: chat) }
-
-                    // Generate title if needed
-                    if chat.needsGeneratedTitle && chat.messages.count >= 2 {
-                        Task {
-                            if let generated = await self.generateLLMTitle(from: chat.messages) {
-                                if var updatedChat = self.chats.first(where: { $0.id == chat.id }) {
-                                    updatedChat.title = generated
-                                    updatedChat.titleState = .generated
-                                    self.replaceChat(updatedChat)
-                                    if self.currentChat?.id == updatedChat.id {
-                                        self.currentChat = updatedChat
-                                    }
-                                    Chat.triggerSuccessFeedback()
-                                }
-                            }
-                        }
-                    }
+                    self.archiveFinishedTurn(chat)
                 }
                 break retryLoop
             } catch {
@@ -1063,7 +1043,7 @@ class ChatViewModel: ObservableObject {
                     if var chat = self.chats.first(where: { $0.id == streamChatId }) {
                         chat.hasActiveStream = false
                         if let failed = chat.pendingResponse {
-                            NotificationService.clearReminder(turnID: failed.turnID)
+                            ResponseWatcher.shared.stop(turnID: failed.turnID)
                         }
                         chat.pendingResponse = nil
                         if let lastIndex = chat.messages.firstIndex(where: { $0.id == assistantMessage.id }) {
@@ -1087,11 +1067,79 @@ class ChatViewModel: ObservableObject {
         }
     }
 
+    /// Mirrors a chat whose answer just finished to the server, and names it if it has no title.
+    private func archiveFinishedTurn(_ chat: Chat) {
+        Task { await ChatArchive.sync(chat: chat) }
+        guard chat.needsGeneratedTitle, chat.messages.count >= 2 else { return }
+        Task {
+            guard let generated = await generateLLMTitle(from: chat.messages),
+                  var updated = chats.first(where: { $0.id == chat.id }) else { return }
+            updated.title = generated
+            updated.titleState = .generated
+            replaceChat(updated)
+            if currentChat?.id == updated.id { currentChat = updated }
+            persistChats()
+            Chat.triggerSuccessFeedback()
+        }
+    }
+
+    /// Puts answers that finished while the app was away straight into their chats: no connection, no replay.
+    func applyFinishedResponses() {
+        guard currentTask == nil else { return }  // The open stream is already showing it.
+        for var chat in chats {
+            guard let pending = chat.pendingResponse,
+                  let result = ResponseWatcher.result(for: pending.turnID) else { continue }
+            if let index = chat.messages.firstIndex(where: { $0.id == pending.messageID }) {
+                var tail = ""
+                let chunk = ChecklistProtocol.split(result.raw ?? "", pending: &tail)
+                var message = chat.messages[index]
+                var steps: [WorkStep] = []
+                var checklist: ProgressChecklist?
+                for payload in chunk.payloads {
+                    switch payload {
+                    case .step(let step): steps.apply(step)
+                    case .worked(let seconds): message.workDuration = seconds
+                    default: break
+                    }
+                    checklist = ChecklistProtocol.apply(payload, to: checklist)
+                }
+                let chunker = StreamingMarkdownChunker()
+                chunker.appendToken(chunk.text)
+                chunker.finalize()
+                message.content = chunk.text
+                message.contentChunks = chunker.getAllChunks()
+                message.steps = steps.isEmpty ? nil : steps
+                message.checklist = checklist
+                message.agentActivity = nil
+                message.isThinking = false
+                if result.status != "completed" {
+                    let error = NSError(domain: "MakimaStream", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: result.error ?? "The server could not finish this response."])
+                    message.streamError = formatUserFriendlyError(error)
+                    message.isRequestError = isRequestError(error)
+                }
+                chat.messages[index] = message
+            }
+            chat.pendingResponse = nil
+            chat.hasActiveStream = false
+            replaceChat(chat)
+            if currentChat?.id == chat.id {
+                currentChat = chat
+                isLoading = false
+            }
+            recoveryRetryTask?.cancel()
+            recoveryRetryTask = nil
+            persistChats()  // Before the stored result goes, or a crash here would lose it.
+            ResponseWatcher.forget(pending.turnID)
+            archiveFinishedTurn(chat)
+        }
+    }
+
     func cancelGeneration() {
         lastGenerationCancelled = true
         if let chat = chats.first(where: { $0.pendingResponse != nil }), let pending = chat.pendingResponse {
             ResponseRecovery.cancel(pending)
-            NotificationService.clearReminder(turnID: pending.turnID)
+            ResponseWatcher.shared.stop(turnID: pending.turnID)
             var cancelled = chat
             cancelled.pendingResponse = nil
             cancelled.hasActiveStream = false
@@ -1131,12 +1179,12 @@ class ChatViewModel: ObservableObject {
             isApplicationBackgrounded = true
             persistChats()
             if let pending = chats.compactMap(\.pendingResponse).first, pending.submitted {
-                NotificationService.scheduleReminder(for: pending)
                 detachResponseTransport()
             }
         } else if phase == .active {
             isApplicationBackgrounded = false
             recoveryRetryCount = 0
+            NotificationService.clearAll()
             openResponseReminderIfNeeded()
             resumePendingResponse()
             Task { await ResponseRecovery.retryCancellations() }
@@ -1152,11 +1200,11 @@ class ChatViewModel: ObservableObject {
     }
 
     private func resumePendingResponse() {
+        applyFinishedResponses()
         guard !isApplicationBackgrounded, currentTask == nil,
               let pending = chats.compactMap(\.pendingResponse).first else { return }
         recoveryRetryTask?.cancel()
         recoveryRetryTask = nil
-        NotificationService.clearReminder(turnID: pending.turnID)
         generateResponse(resuming: pending)
     }
 

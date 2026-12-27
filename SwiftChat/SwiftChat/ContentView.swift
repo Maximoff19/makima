@@ -43,7 +43,11 @@ struct ContentView: View {
             await ChatArchive.retryDeletions()
         }
         .onReceive(NotificationCenter.default.publisher(for: .responseReminderOpened)) { _ in
+            isShowingLaunchIntro = false  // From a notification, straight to the answer.
             viewModel.openResponseReminderIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .responseFinished)) { _ in
+            viewModel.applyFinishedResponses()
         }
         .alert("Connect to Makima", isPresented: $showAPIKeyPrompt) {
                 TextField("Gateway domain (e.g. makima.example.com)", text: $hostInput)
@@ -155,7 +159,7 @@ private struct LaunchIntroView: View {
         if reduceMotion {
             layersAreOpen = true
             typedName = fullName
-            try? await Task.sleep(for: .milliseconds(3_000))
+            try? await Task.sleep(for: .milliseconds(500))
         } else {
             try? await Task.sleep(for: .milliseconds(300))
 
@@ -169,7 +173,7 @@ private struct LaunchIntroView: View {
                 try? await Task.sleep(for: .milliseconds(220))
             }
 
-            try? await Task.sleep(for: .milliseconds(3_000))
+            try? await Task.sleep(for: .milliseconds(500))
         }
 
         withAnimation(.easeOut(duration: 0.45)) {

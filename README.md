@@ -71,7 +71,7 @@ The app runs against a newer gateway than the one published here. The `gateway/`
         └────────── OpenCode / tools (optional)
 ```
 
-The app connects to the gateway over HTTPS. The gateway authenticates requests and coordinates the selected services. The server handles model inference and audio processing; the app stores the gateway token in iOS Keychain. Reminders already synchronized to the device can be delivered locally, but require periodic app use to refresh their coverage.
+The app connects to the gateway over HTTPS. The gateway authenticates requests and coordinates the selected services. The server handles model inference and audio processing; the app stores the gateway token in iOS Keychain. Answers keep going on the server with the app closed: a background download ends when the answer is ready, wakes the app and shows it in a notification. Swiping the app away in the app switcher cancels it; the answer is then loaded when the app opens.
 
 ## Technology
 

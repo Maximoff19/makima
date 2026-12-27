@@ -9,10 +9,8 @@ struct PendingResponse: Codable, Equatable {
     let host: String
     let request: Data
     let startedAt: Date
-    let estimatedDuration: TimeInterval
     var submitted: Bool = false
 
-    var reminderDate: Date { startedAt.addingTimeInterval(estimatedDuration) }
     var hasExpired: Bool { Date().timeIntervalSince(startedAt) >= 86400 }
 }
 
@@ -90,16 +88,5 @@ enum ResponseRecovery {
                 saveCancellations(cancellations.filter { $0.turnID != pending.turnID })
             }
         }
-    }
-
-    static func estimatedDuration(for model: String) -> TimeInterval {
-        let value = UserDefaults.standard.double(forKey: "makima.responseDuration.\(model)")
-        return value > 0 ? value : 90
-    }
-
-    static func recordDuration(_ pending: PendingResponse, model: String) {
-        let elapsed = min(600, max(30, Date().timeIntervalSince(pending.startedAt)))
-        let previous = estimatedDuration(for: model)
-        UserDefaults.standard.set(previous * 0.7 + elapsed * 0.3, forKey: "makima.responseDuration.\(model)")
     }
 }

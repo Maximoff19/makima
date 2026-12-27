@@ -18,7 +18,15 @@ final class ChatArchive {
 
     private static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            // The server adds microseconds, which ISO8601 parsing rejects.
+            let text = try decoder.singleValueContainer().decode(String.self)
+            let plain = text.replacingOccurrences(of: "\\.\\d+", with: "", options: .regularExpression)
+            guard let date = try? Date(plain, strategy: .iso8601) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bad date: \(text)"))
+            }
+            return date
+        }
         return decoder
     }
 
@@ -49,18 +57,15 @@ final class ChatArchive {
     static func sync(chat: Chat) async {
         guard !deletedChatIDs.contains(chat.id) else { return }
         let transcript = chat.messages
-            .filter { $0.role == .user && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .map { "User: \($0.content)" }
-            + chat.messages
-            .filter { $0.role == .assistant && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .map { "Makima: \($0.content)" }
+            .filter { !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { ($0.role == .user ? "User: " : "Makima: ") + $0.content }
 
         guard !transcript.isEmpty else { return }
 
         let payload = ChatUpload(
             id: chat.id,
             title: chat.title == Chat.placeholderTitle ? "Conversación" : chat.title,
-            updatedAt: chat.createdAt,
+            updatedAt: chat.messages.last?.timestamp ?? chat.createdAt,
             transcript: transcript,
             model: chat.aiModel
         )
@@ -92,7 +97,7 @@ final class ChatArchive {
         return uploads.filter { !deletedChatIDs.contains($0.id) }.map { upload in
             let restored = upload.transcript.map { line -> Message in
                 let isUser = line.hasPrefix("User: ")
-                let body = line.hasPrefix("Makima: ") ? String(line.dropFirst(8)) : String(line.dropFirst(8))
+                let body = String(line.dropFirst(isUser ? 6 : 8))
                 return Message(role: isUser ? .user : .assistant, content: body)
             }
             var chat = Chat.create(
@@ -156,4 +161,9 @@ struct ChatUpload: Codable {
     let updatedAt: Date
     let transcript: [String]
     var model: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, transcript, model
+        case updatedAt = "updated_at"
+    }
 }

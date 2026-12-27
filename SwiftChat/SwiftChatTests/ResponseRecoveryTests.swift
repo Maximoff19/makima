@@ -9,7 +9,7 @@ struct ResponseRecoveryTests {
     private func pending(startedAt: Date = Date(timeIntervalSince1970: 1000)) -> PendingResponse {
         PendingResponse(turnID: "turn_" + String(repeating: "a", count: 32), chatID: "chat-1",
                         messageID: "assistant-1", host: "test.invalid", request: Data("{}".utf8),
-                        startedAt: startedAt, estimatedDuration: 90, submitted: true)
+                        startedAt: startedAt, submitted: true)
     }
 
     @Test func archiveRestoresPendingResponseAndStableAssistantIdentity() throws {
@@ -65,18 +65,15 @@ struct ResponseRecoveryTests {
                 == (try JSONSerialization.jsonObject(with: replayed) as? NSDictionary))
     }
 
-    @Test func reminderIsHonestStableAndOpensOriginalChat() throws {
-        let request = NotificationService.reminderRequest(for: pending(), now: Date(timeIntervalSince1970: 1010))
-        #expect(request.content.title == "Makima · Check your response")
-        #expect(request.content.body.contains("may be ready"))
-        #expect(!request.content.body.contains("finished"))
-        #expect(request.content.userInfo["response_chat_id"] as? String == "chat-1")
-        let trigger = try #require(request.trigger as? UNTimeIntervalNotificationTrigger)
-        #expect(trigger.timeInterval == 80)
-        #expect(!trigger.repeats)
-        let overdue = NotificationService.reminderRequest(for: pending(), now: Date(timeIntervalSince1970: 2000))
-        #expect((overdue.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 10)
-        #expect(overdue.identifier == request.identifier)
+    @Test func finishedNotificationCarriesTheAnswerAndOpensItsChat() {
+        let raw = "\u{1E}{\"k\":\"worked\",\"s\":3.0}\u{1E}**Hola**, ya está."
+        let done = NotificationService.content(for: FinishedResponse(
+            id: pending().turnID, chatID: "chat-1", status: "completed", error: nil, raw: raw))
+        #expect(done.body == "Hola, ya está.")
+        #expect(done.userInfo["response_chat_id"] as? String == "chat-1")
+        let failed = NotificationService.content(for: FinishedResponse(
+            id: pending().turnID, chatID: "chat-1", status: "failed", error: "Sin conexión", raw: ""))
+        #expect(failed.body == "Sin conexión")
     }
 
     @Test func expiredResponsesCannotTriggerAnotherInferenceOnRelaunch() {

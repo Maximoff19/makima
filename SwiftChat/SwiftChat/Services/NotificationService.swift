@@ -25,15 +25,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
-/// Posts a local notification when Makima finishes answering.
-///
-/// The user usually leaves the app while a response streams, so without this the
-/// only way to know it is done is to switch back and look. The notification is
-/// skipped while the app is in the foreground, where the answer is already visible.
+/// The notification with Makima's answer, for when it finishes while the app is not on screen.
 enum NotificationService {
-    private static let finishedIdentifier = "makima.response.finished"
-    static let reminderPrefix = "makima.response.reminder."
-
     /// Ask once at launch. iOS only shows the prompt on the first request, so
     /// calling it repeatedly is harmless and keeps the flow simple.
     @MainActor
@@ -56,7 +49,7 @@ enum NotificationService {
     private static func registerCategories() {
         // No actions are registered; the category only makes the intent explicit
         // so a future "open chat" action has somewhere to live.
-        let open = UNNotificationAction(identifier: "makima.open", title: "Open chat", options: .foreground)
+        let open = UNNotificationAction(identifier: "makima.open", title: "Abrir chat", options: .foreground)
         let category = UNNotificationCategory(
             identifier: "makima.response",
             actions: [open],
@@ -65,56 +58,34 @@ enum NotificationService {
         UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 
-    /// This is a timed reminder, NOT confirmation from the server that generation ended.
-    static func reminderRequest(for pending: PendingResponse, now: Date = .now) -> UNNotificationRequest {
+    /// What the answer says, without Markdown. iOS shows the start and the rest on a long press.
+    static func content(for result: FinishedResponse) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = "Makima · Check your response"
-        content.body = "Your response may be ready. Open Makima to check its progress."
+        if result.status == "completed" {
+            let spoken = CallSpeech.speakable(result.text)
+            content.title = "Makima"
+            content.body = spoken.isEmpty ? "Tu respuesta está lista." : String(spoken.prefix(1000))
+        } else {
+            content.title = "Makima no pudo terminar"
+            content.body = result.error ?? "Abre el chat para intentarlo de nuevo."
+        }
         content.sound = .default
         content.categoryIdentifier = "makima.response"
-        content.userInfo = ["response_chat_id": pending.chatID, "response_turn_id": pending.turnID]
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(10, pending.reminderDate.timeIntervalSince(now)), repeats: false)
-        return UNNotificationRequest(identifier: reminderPrefix + pending.turnID, content: content, trigger: trigger)
+        if let chatID = result.chatID { content.userInfo = ["response_chat_id": chatID] }
+        return content
     }
 
     @MainActor
-    static func scheduleReminder(for pending: PendingResponse) {
-        guard pending.submitted else { return }
-        // No asynchronous settings lookup: submit while iOS still grants background runtime.
-        UNUserNotificationCenter.current().add(reminderRequest(for: pending))
-    }
-
-    static func clearReminder(turnID: String) {
-        let center = UNUserNotificationCenter.current()
-        let identifier = reminderPrefix + turnID
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])
-    }
-
-    /// Called when a stream finishes. No-ops in the foreground — the answer is
-    /// already on screen — and when the user has not granted permission.
-    @MainActor
-    static func notifyResponseFinished(preview: String?, chatID: String? = nil) {
+    static func notifyFinished(_ result: FinishedResponse) {
         guard UIApplication.shared.applicationState != .active else { return }
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: result.id, content: content(for: result), trigger: nil))
+    }
 
+    /// Once the app is open its answers are in the chats. Also drops the timed reminders of earlier versions.
+    static func clearAll() {
         let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
-            guard settings.authorizationStatus == .authorized else { return }
-
-            let trimmed = preview?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let content = UNMutableNotificationContent()
-            content.title = "Makima terminó"
-            content.body = trimmed.isEmpty ? "Tu respuesta está lista." : String(trimmed.prefix(120))
-            content.sound = .default
-            content.categoryIdentifier = "makima.response"
-            if let chatID { content.userInfo = ["response_chat_id": chatID] }
-
-            let request = UNNotificationRequest(
-                identifier: finishedIdentifier,
-                content: content,
-                trigger: nil
-            )
-            center.add(request)
-        }
+        center.removeAllDeliveredNotifications()
+        center.removeAllPendingNotificationRequests()
     }
 }
