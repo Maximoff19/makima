@@ -33,6 +33,10 @@ struct MessageInputView: View {
     private var hasText: Bool { !messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var hasAttachments: Bool { !viewModel.pendingAttachments.isEmpty }
 
+    /// How far the bar sinks into the home indicator's area, leaving 16 pt under it.
+    /// Zero on iPhones with a home button, which have no such area.
+    @State private var restingDrop: CGFloat = 0
+
     var body: some View {
         VStack(spacing: 8) {
             // The orb only exists once voice mode is on in Settings.
@@ -57,7 +61,9 @@ struct MessageInputView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .padding(.bottom, 8)
+        // Near the screen's edge at rest, just above the keyboard while typing.
+        .padding(.bottom, isFocused ? 8 : -restingDrop)
+        .animation(.snappy(duration: 0.25), value: isFocused)
         .animation(.snappy(duration: 0.25), value: recorder.isRecording)
         .animation(.snappy(duration: 0.25), value: isTranscribing)
         .animation(.snappy(duration: 0.25), value: hasText)
@@ -69,6 +75,11 @@ struct MessageInputView: View {
             viewModel.shouldFocusInput = false
         }
         .onDisappear { recorder.cancel() }
+        // Not earlier: before the view is on screen the window has no insets yet.
+        .task {
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            restingDrop = max(0, (window?.safeAreaInsets.bottom ?? 0) - 16)
+        }
         .photosPicker(isPresented: $showPhotoPicker, selection: $photoItems, matching: .images)
         .onChange(of: photoItems) { _, items in loadPhotos(items) }
         .sheet(isPresented: $showDocumentPicker) {
