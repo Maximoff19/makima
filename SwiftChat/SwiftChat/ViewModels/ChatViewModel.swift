@@ -608,6 +608,8 @@ class ChatViewModel: ObservableObject {
                 // whose remainder has not arrived yet.
                 var checklist: ProgressChecklist? = nil
                 var agentActivity: AgentActivity? = nil
+                var steps: [WorkStep] = []
+                var workDuration: TimeInterval? = nil
                 var checklistTail = ""
                 var generationTimeSeconds: TimeInterval? = nil
                 let hapticEnabled = SettingsManager.shared.hapticFeedbackEnabled
@@ -667,13 +669,19 @@ class ChatViewModel: ObservableObject {
                         let chunk = ChecklistProtocol.split(textEvent.delta, pending: &checklistTail)
                         if !chunk.payloads.isEmpty {
                             for payload in chunk.payloads {
-                                if case .activity(let activity) = payload { agentActivity = activity }
+                                switch payload {
+                                case .activity(let activity): agentActivity = activity
+                                case .step(let step): steps.apply(step)
+                                case .worked(let seconds): workDuration = seconds
+                                default: break
+                                }
                                 checklist = ChecklistProtocol.apply(payload, to: checklist)
                             }
                             // State changes bypass the prose throttle. Await the update so an
                             // older scheduled snapshot cannot overwrite a newer checklist.
                             let progress = checklist
                             let activity = agentActivity
+                            let (work, duration) = (steps, workDuration)
                             await MainActor.run {
                                 guard var chat = self.chats.first(where: { $0.id == streamChatId }),
                                       self.responseAttemptID == attemptID,
@@ -681,6 +689,8 @@ class ChatViewModel: ObservableObject {
                                       let index = chat.messages.firstIndex(where: { $0.id == assistantMessage.id }) else { return }
                                 chat.messages[index].checklist = progress
                                 chat.messages[index].agentActivity = activity
+                                chat.messages[index].steps = work.isEmpty ? nil : work
+                                chat.messages[index].workDuration = duration
                                 self.replaceChat(chat)
                                 if self.currentChat?.id == streamChatId { self.currentChat = chat }
                             }

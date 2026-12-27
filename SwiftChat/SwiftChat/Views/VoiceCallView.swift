@@ -62,9 +62,7 @@ private struct CallScreen: View {
 
             VStack(spacing: 0) {
                 Button(action: call.takeTurn) {
-                    Image("makima-call")
-                        .resizable()
-                        .scaledToFit()
+                    TalkingPortrait(isTalking: call.phase == .speaking && !reduceMotion)
                         .frame(maxWidth: 440)
                         // Its background is black: only the figure adds light over the glow.
                         .blendMode(.screen)

@@ -22,6 +22,9 @@ enum ChecklistProtocol {
 
     enum Payload: Equatable {
         case activity(AgentActivity?)
+        case step(WorkStep)
+        /// Seconds the whole turn took.
+        case worked(TimeInterval)
         case todos([AgentTodo])
         case plan([String])
         case run(Int)
@@ -44,6 +47,23 @@ enum ChecklistProtocol {
                 let detail = (object["detail"] as? String ?? "")
                     .components(separatedBy: .controlCharacters).joined()
                 return .activity(AgentActivity(stage: stage, detail: String(detail.prefix(80))))
+            case "step":
+                guard let id = object["id"] as? String,
+                      let kind = (object["t"] as? String).flatMap(WorkStep.Kind.init(rawValue:)),
+                      let status = (object["s"] as? String).flatMap(WorkStep.Status.init(rawValue:)) else { return nil }
+                let text = object["text"] as? String ?? ""
+                switch kind {
+                case .thinking: return .step(WorkStep(id: id, kind: kind, title: "Pensando", detail: text, status: status))
+                case .narration: return .step(WorkStep(id: id, kind: kind, title: text, status: status))
+                case .tool:
+                    let stage = (object["stage"] as? String).flatMap(AgentActivity.Stage.init(rawValue:))
+                    let caption = stage.map { AgentActivity(stage: $0, detail: object["detail"] as? String ?? "").caption }
+                    return .step(WorkStep(id: id, kind: kind, title: text.isEmpty ? caption ?? "" : text,
+                                          detail: text.isEmpty ? nil : caption, status: status))
+                }
+            case "worked":
+                guard let seconds = object["s"] as? Double else { return nil }
+                return .worked(seconds)
             case "todos":
                 guard let list = object["s"],
                       let data = try? JSONSerialization.data(withJSONObject: list),
@@ -101,7 +121,7 @@ enum ChecklistProtocol {
     /// Apply a control payload to a checklist, returning the new state.
     static func apply(_ payload: Payload, to current: ProgressChecklist?) -> ProgressChecklist? {
         switch payload {
-        case .activity:
+        case .activity, .step, .worked:
             return current
         case .todos(let todos):
             guard !todos.isEmpty else { return nil }

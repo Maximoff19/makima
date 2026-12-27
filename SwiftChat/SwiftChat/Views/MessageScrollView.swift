@@ -268,6 +268,8 @@ class ObservableMessageWrapper: ObservableObject {
                              self.message.streamError != message.streamError ||
                               self.message.checklist != message.checklist ||
                               self.message.agentActivity != message.agentActivity ||
+                              self.message.steps != message.steps ||
+                              self.message.workDuration != message.workDuration ||
                              self.isDarkMode != isDarkMode
 
         let metadataChanged = self.isLastMessage != isLastMessage ||

@@ -51,6 +51,16 @@ struct MessageView: View {
             }
 
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 2) {
+                if message.role == .assistant, let steps = message.steps {
+                    WorkStepsView(
+                        steps: steps,
+                        isWorking: isLoading && isLastMessage && message.content.isEmpty && message.streamError == nil,
+                        duration: message.workDuration,
+                        activity: message.agentActivity
+                    )
+                    .padding(.bottom, 8)
+                }
+
                 // Progress is independent of text and reasoning: it must remain visible while
                 // an implementation has no final answer yet, and after the answer arrives.
                 if message.role == .assistant, let checklist = message.checklist, !checklist.isEmpty {
@@ -61,7 +71,7 @@ struct MessageView: View {
                     )
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 8)
-                    if isLoading && isLastMessage && message.streamError == nil {
+                    if isLoading && isLastMessage && message.streamError == nil && message.steps == nil {
                         // The orb and its adjacent caption stay below the agent-owned list.
                         LoadingDotsView(isDarkMode: isDarkMode, forceCaption: true,
                                         activity: message.agentActivity)
@@ -94,12 +104,15 @@ struct MessageView: View {
                         }
 
                         // Orb plus a visible caption; the caption follows the real state.
-                        LoadingDotsView(
-                            isDarkMode: isDarkMode,
-                            isSearching: message.webSearchState?.status == .searching,
-                            activity: message.agentActivity
-                        )
-                        .padding(.horizontal)
+                        // Once there are steps, their header takes over.
+                        if message.steps == nil {
+                            LoadingDotsView(
+                                isDarkMode: isDarkMode,
+                                isSearching: message.webSearchState?.status == .searching,
+                                activity: message.agentActivity
+                            )
+                            .padding(.horizontal)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

@@ -278,6 +278,30 @@ struct Annotation: Codable, Equatable {
     let url_citation: URLCitation
 }
 
+/// One thing Makima did while working on a reply: a thought, a remark or a tool call.
+struct WorkStep: Identifiable, Codable, Equatable {
+    enum Kind: String, Codable { case thinking, narration, tool }
+    enum Status: String, Codable { case running, done, failed }
+
+    let id: String
+    let kind: Kind
+    var title: String
+    /// Smaller text under the title: the thought itself, or the kind of tool.
+    var detail: String? = nil
+    var status: Status
+}
+
+extension [WorkStep] {
+    /// Adds a step. A tool that finishes only reports its new status.
+    mutating func apply(_ step: WorkStep) {
+        if let index = firstIndex(where: { $0.id == step.id }) {
+            self[index].status = step.status
+        } else if !step.title.isEmpty {
+            append(step)
+        }
+    }
+}
+
 /// Represents a single message in a chat
 struct Message: Identifiable, Codable, Equatable {
     let id: String
@@ -299,6 +323,9 @@ struct Message: Identifiable, Codable, Equatable {
     /// feature existed still decode.
     var checklist: ProgressChecklist? = nil
     var agentActivity: AgentActivity? = nil
+    /// Thoughts and tools behind the answer, and how long it took. Optional like `checklist`.
+    var steps: [WorkStep]? = nil
+    var workDuration: TimeInterval? = nil
     var attachments: [Attachment] = []
 
     // Passthrough fields for cross-platform round-trip
@@ -342,7 +369,7 @@ struct Message: Identifiable, Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, role, content, thoughts, isThinking, timestamp, isCollapsed, isStreaming, streamError, isRequestError, generationTimeSeconds, webSearchState
         case webSearch // Alternative key used by React app
-        case urlFetches, checklist
+        case urlFetches, checklist, steps, workDuration
         case attachments
         case annotations
     }
@@ -378,6 +405,8 @@ struct Message: Identifiable, Codable, Equatable {
             ?? container.decodeIfPresent(WebSearchState.self, forKey: .webSearch)
         urlFetches = try container.decodeIfPresent([URLFetchState].self, forKey: .urlFetches) ?? []
         checklist = try container.decodeIfPresent(ProgressChecklist.self, forKey: .checklist)
+        steps = try? container.decodeIfPresent([WorkStep].self, forKey: .steps)
+        workDuration = try container.decodeIfPresent(TimeInterval.self, forKey: .workDuration)
         attachments = try container.decodeIfPresent([Attachment].self, forKey: .attachments) ?? []
         annotations = try container.decodeIfPresent([Annotation].self, forKey: .annotations)
     }
@@ -397,6 +426,8 @@ struct Message: Identifiable, Codable, Equatable {
         try container.encodeIfPresent(generationTimeSeconds, forKey: .generationTimeSeconds)
         try container.encodeIfPresent(webSearchState, forKey: .webSearch)
         try container.encodeIfPresent(checklist, forKey: .checklist)
+        try container.encodeIfPresent(steps, forKey: .steps)
+        try container.encodeIfPresent(workDuration, forKey: .workDuration)
         if !urlFetches.isEmpty {
             try container.encode(urlFetches, forKey: .urlFetches)
         }
