@@ -5,14 +5,14 @@
   <p>
     <img src="https://img.shields.io/badge/iOS-SwiftUI-orange" alt="iOS with SwiftUI">
     <img src="https://img.shields.io/badge/backend-FastAPI-009688" alt="FastAPI backend">
-    <img src="https://img.shields.io/badge/models-Ollama-black" alt="Ollama models">
+    <img src="https://img.shields.io/badge/models-Claude%20%7C%20Codex%20%7C%20OpenCode%20%7C%20Ollama-black" alt="Claude, Codex, OpenCode and Ollama models">
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
   </p>
 </div>
 
 ## What is Makima?
 
-Makima is an iOS assistant backed by services you host yourself. It combines streaming chat with local language models, speech transcription and synthesis, persistent memory, and a personal agenda. An optional OpenCode integration adds an agent capable of using tools.
+Makima is an iOS assistant backed by services you host yourself. It combines streaming chat, voice calls, speech transcription, persistent memory and an agent that can use tools. Each chat runs on Claude, Codex or OpenCode, depending on what the gateway offers.
 
 The iOS app is a **modified derivative of [SwiftChat](https://github.com/sachaservan/SwiftChat)** by Sacha Servan-Schreiber, adapted for Makima's self-hosted gateway and features. The server components are maintained separately in this workspace. This description does not imply that the complete Makima workspace is an official GitHub fork or that it is endorsed by SwiftChat's author.
 
@@ -20,18 +20,48 @@ Self-hosting gives you control over where the core services run; it does **not**
 
 ## Features
 
-- **Chat:** streaming responses, conversation history, image input with a compatible vision model, and Fast and Normal model modes.
-- **Voice:** microphone transcription with whisper.cpp and speech playback with Kokoro.
+- **Chat:** streaming responses, history, image and document input, and steps that show what the agent is doing.
+- **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine, and you can switch between that engine's models at any time.
+- **Slash commands:** type `/` for a list that filters as you write. See [the table below](#slash-commands).
+- **Voice calls:** talk hands-free with a portrait drawn in characters whose mouth moves while Makima speaks, a live transcript and sound waves over a red aurora.
+- **Call notification:** a Live Activity on the lock screen and in the Dynamic Island with a timer, mute and hang up.
+- **Dictation:** record a message and have the server transcribe it.
+- **Native charts:** line, area, bar and other charts drawn by the app from the assistant's answer.
 - **Memory:** Engram stores selected memories separately from conversation history.
-- **Agenda:** calendar events, tasks and local reminders, with optional export to Apple Calendar.
-- **Agent tools:** optional OpenCode integration, web search and a sandboxed terminal. Availability depends on the deployed services and configuration.
-- **Response recovery:** server-side response tracking helps the app reconnect to in-progress responses. Local reminders are not remote push notifications.
+- **Response recovery:** the app reconnects to a response in progress after losing the connection or going to the background.
+
+### Slash commands
+
+| Command | What it does |
+| --- | --- |
+| `/clear` | Empties the current chat, on the phone and on the server. This cannot be undone |
+| `/btw <question>` | Answers a side question without adding it to the chat |
+| `/compact [focus]` | Replaces the context with a summary and continues from it |
+| `/model` | Lists the models to switch to |
+| `/retry` | Answers the last message again |
+| `/copy` | Copies the last answer |
+| `/call` | Starts a voice call |
+| `/config` | Opens Settings |
+
+The server's skills appear in the same list and are sent as `/<skill>`.
+
+### What this repository's server does not include
+
+The app runs against a newer gateway than the one published here. The `gateway/` directory is the original Ollama stack: chat, transcription, speech, history and response recovery. These features need endpoints or behavior that it does not have:
+
+| Feature | Needs |
+| --- | --- |
+| Claude, Codex and OpenCode engines | `GET /v1/models` and a runner for each engine |
+| Skills in the `/` list | `GET /v1/skills` |
+| `/btw` and `/compact` | `metadata.mode` in `POST /v1/responses` |
+| `/clear` on the server | `DELETE /v1/history/{chat}?keep=true` |
+| Cloud voice in calls | `POST /v1/audio/call-speech` |
 
 ## How it works
 
 ```text
  iOS app (SwiftUI)
-        │ HTTPS + bearer token
+        │ HTTPS + bearer token        (public server stack)
         ▼
  FastAPI gateway ─── Ollama (chat / vision models)
         ├────────── whisper.cpp (speech-to-text)
@@ -47,7 +77,7 @@ The app connects to the gateway over HTTPS. The gateway authenticates requests a
 
 | Component | Technology | Purpose |
 | --- | --- | --- |
-| iOS app | Swift, SwiftUI, Swift Package Manager | Chat, audio and agenda interface |
+| iOS app | Swift, SwiftUI, Swift Package Manager | Chat, calls and Live Activity |
 | Gateway | Python, FastAPI, Uvicorn | Authentication, API and service orchestration |
 | Models | Ollama, Qwen 2.5 and Qwen 2.5 VL | Text and image understanding |
 | Speech | whisper.cpp, Kokoro, FFmpeg | Transcription and voice playback |
@@ -142,6 +172,16 @@ The launch screen uses a system font by default. To use **Awakenning Personal Us
 
 The font file is intentionally excluded from Git. Its personal-use license does not grant the same rights as the project's MIT license; contact the author for commercial or other non-personal use. Do not commit or redistribute it without permission.
 
+### Optional: TestFlight
+
+`.github/workflows/testflight.yml` builds, signs and uploads a tagged commit for internal testers:
+
+```sh
+git tag testflight-3 && git push origin testflight-3
+```
+
+It needs a paid Apple Developer membership, an App Store Connect app record for the app's bundle ID and four Actions secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the contents of the `.p8` file). Use a **team** key with the **Admin** role, which cloud signing requires. The build number comes from the workflow run number. Builds from this repository use the system font and ask for the gateway address, because neither is published here.
+
 ### Change the assistant's personality
 
 For Normal and Fast modes, edit [`config/system-prompt.txt`](config/system-prompt.txt) on the server to describe the assistant's role, tone, language and behavior. For example:
@@ -162,7 +202,7 @@ The gateway reads this file for each response, so an in-place edit normally appl
 ## Project layout
 
 ```text
-SwiftChat/                 iOS application and tests
+SwiftChat/                 iOS application, call Live Activity and tests
 gateway/                   FastAPI gateway, tools and Python tests
 config/                    Configuration examples and server configuration
 engram/                    Engram container definition
