@@ -16,7 +16,7 @@
 
 ## What is Makima?
 
-Makima is a personal assistant for iPhone, backed by a server you host. You write or call, and an agent on your server does the work: it answers, edits code, checks your VPS, runs tasks on a schedule and saves events in your calendar. Each chat runs on Claude, Codex or OpenCode.
+Makima is a personal assistant for iPhone, backed by a server you host. You write or call, and an agent on your server does the work: it answers, edits code, checks your VPS, runs tasks on a schedule and saves events in your calendar. Each chat runs on Claude, Codex or OpenCode, or lets the server pick the model.
 
 > **What is in this repository:** the complete iOS app, and an [older Ollama server](docs/ollama-server.md) that covers only part of it. The server the app is built for is private; [The server it needs](#the-server-it-needs) lists what to implement.
 
@@ -30,9 +30,9 @@ The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan
 - **Camera:** take a photo from a bottom sheet, without leaving the chat.
 - **Voice calls:** hands-free, with a portrait drawn in characters whose mouth moves while Makima speaks, a live transcript and sound waves over a red aurora. The lock screen and Dynamic Island show a timer, mute and hang up.
 - **Dictation:** transcribed on the iPhone, in Spanish and English.
-- **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine and can switch between its models at any time. Calls use that engine's fast model.
+- **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine and can switch between its models at any time. **Automático** lets the server pick a model for each message, by what you ask. Calls always use it.
 - **Charts:** line, area, bar and pie charts drawn by the app from the answer.
-- **Memory:** Engram keeps selected memories apart from the chat history.
+- **Memory:** Engram keeps selected memories apart from the chat history. Every engine shares them, along with the latest messages of your other chats. Temporary chats stay out.
 
 <p align="center">
   <img src="docs/images/charts.png" alt="An area chart of CPU use and a bar chart of network traffic, drawn by the app" width="720">

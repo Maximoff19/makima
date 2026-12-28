@@ -11,28 +11,32 @@ struct CallFillers {
         case working
     }
 
-    /// Leaves room for an answer that is almost there, and for a natural beat after the user.
-    static let firstPause: TimeInterval = 0.35
+    /// Most answers arrive sooner, and until then a silence sounds more natural than a phrase.
+    static let firstPause: TimeInterval = 3.5
+    /// Nobody needs a moment to answer "hola": only a really slow answer is worth a word.
+    static let smallTalkPause: TimeInterval = 8
     /// A step that has just started is worth telling soon, but not glued to the last phrase.
     static let newStepPause: TimeInterval = 1.5
 
     private var count = 0
+    private var isSmallTalk = false
     private var toldWork = Work.thinking
     /// Kept between turns, so two questions in a row do not start alike.
     private var recent: [String] = []
 
-    mutating func startTurn() {
+    mutating func startTurn(for text: String) {
         count = 0
+        isSmallTalk = text.split(whereSeparator: \.isWhitespace).count <= 4
         toldWork = .thinking
     }
 
     /// The phrase to say now, if any. `quiet` is the silence since the user or Makima last spoke.
     mutating func next(quiet: TimeInterval, work: Work) -> String? {
         let isNewStep = work != .thinking && work != toldWork
-        let pause: TimeInterval = if count == 0 {
-            Self.firstPause
-        } else if isNewStep {
+        let pause: TimeInterval = if isNewStep {
             Self.newStepPause
+        } else if count == 0 {
+            isSmallTalk ? Self.smallTalkPause : Self.firstPause
         } else {
             Self.longPause(after: count)
         }
@@ -63,7 +67,7 @@ struct CallFillers {
     }
 
     static let openings = [
-        "A ver…", "Dame un momento.", "Okay, dame un segundo.", "Mmm, a ver…", "Dejame pensar un segundo.",
+        "Mmm, dejame pensar.", "A ver, lo pienso un segundo.", "Dame un segundo que lo pienso.",
     ]
 
     static func phrases(for work: Work) -> [String] {

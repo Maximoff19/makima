@@ -6,6 +6,8 @@ struct AIModel: Codable, Hashable, Identifiable {
     /// Claude's fast model. Must match `FAST_MODEL_ID` in gateway/app.py.
     static let fastID = "makima-fast"
     static let standardID = "makima"
+    /// The server picks the model for each message. Must match `AUTO` in gateway/app.py.
+    static let autoID = "auto"
 
     let id: String
     let name: String
@@ -19,8 +21,6 @@ struct AIEngine: Codable, Hashable, Identifiable {
     let models: [AIModel]
     /// False until the engine is connected on the server.
     let ready: Bool
-    /// The model that answers calls.
-    var fast: String?
 }
 
 /// A skill Makima has on the server, used by starting a message with "/name".
@@ -59,12 +59,6 @@ final class ModelCatalog: ObservableObject {
 
     func engine(of modelID: String) -> String? {
         engines.first { $0.models.contains { $0.id == modelID } }?.id
-    }
-
-    /// The quickest model of the same AI, for calls.
-    func fastModel(for modelID: String) -> String {
-        let engine = engines.first { $0.models.contains { $0.id == modelID } }
-        return engine?.fast ?? engine?.models.first?.id ?? AIModel.fastID
     }
 
     func refresh() async {

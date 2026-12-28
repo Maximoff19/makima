@@ -155,7 +155,7 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Llamadas", value: catalog.model(catalog.fastModel(for: settings.defaultModelID)).name)
+            LabeledContent("Llamadas", value: "Automático")
             LabeledContent("Dictado", value: "Apple, en el iPhone")
             LabeledContent("Memoria", value: "Engram")
         } header: {

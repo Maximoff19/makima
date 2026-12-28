@@ -138,7 +138,7 @@ final class VoiceCallModel: ObservableObject {
     private func answer(to text: String, chat: ChatViewModel) async -> String? {
         answerArrived = false
         fillersSilenced = false
-        fillers.startTurn()
+        fillers.startTurn(for: text)
         let request = Task {
             defer { answerArrived = true }
             return await chat.ask(text)

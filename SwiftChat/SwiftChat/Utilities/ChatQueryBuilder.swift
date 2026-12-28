@@ -26,7 +26,8 @@ struct ChatQueryBuilder {
         stream: Bool = true,
         webSearchEnabled: Bool = false,
         isMultimodal: Bool = false,
-        isVoiceCall: Bool = false
+        isVoiceCall: Bool = false,
+        isTemporary: Bool = false
     ) -> CreateModelResponseQuery {
 
         let fullPrompt = rules.isEmpty ? systemPrompt : systemPrompt + "\n\n" + rules
@@ -105,6 +106,8 @@ struct ChatQueryBuilder {
         ]
         if let turnId { metadata["turn_id"] = turnId }
         if isVoiceCall { metadata["mode"] = "call" }
+        // The other chats never get to know what was said in a temporary one.
+        if isTemporary { metadata["temporary"] = "true" }
 
         return CreateModelResponseQuery(
             input: .inputItemList(inputItems),

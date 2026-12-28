@@ -117,7 +117,13 @@ struct ChatContainer: View {
     private var modePicker: some View {
         Menu {
             Section(viewModel.messages.isEmpty ? "Modelo de este chat" : "Otra IA abre un chat nuevo") {
-                ForEach(catalog.engines.filter(\.ready)) { engine in
+                if let auto = catalog.engines.first(where: { $0.id == AIModel.autoID && $0.ready })?.models.first {
+                    Toggle(isOn: Binding { viewModel.activeModelID == auto.id } set: { _ in viewModel.useModel(auto.id) }) {
+                        Text(auto.name)
+                        Text(auto.detail)
+                    }
+                }
+                ForEach(catalog.engines.filter { $0.ready && $0.id != AIModel.autoID }) { engine in
                     Menu(engine.name) {
                         Picker(engine.name, selection: activeModel) {
                             ForEach(engine.models) { model in

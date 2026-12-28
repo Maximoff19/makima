@@ -145,11 +145,13 @@ class ChatViewModel: ObservableObject {
     /// The model that answers the open chat, or that will answer its first message.
     var activeModelID: String { currentChat?.aiModel ?? SettingsManager.shared.defaultModelID }
 
-    /// A chat moves freely between the models of its AI. Another AI opens a new chat.
+    /// A chat moves freely between the models of its AI, and in and out of the automatic mode.
+    /// Another AI opens a new chat.
     func useModel(_ id: String) {
         guard id != activeModelID else { return }
         let catalog = ModelCatalog.shared
-        if currentChat?.isBlankChat != true, catalog.engine(of: id) != catalog.engine(of: activeModelID) {
+        if currentChat?.isBlankChat != true, id != AIModel.autoID, activeModelID != AIModel.autoID,
+           catalog.engine(of: id) != catalog.engine(of: activeModelID) {
             createNewChat(focusInput: false)
         }
         guard var chat = currentChat else { return }
@@ -361,7 +363,7 @@ class ChatViewModel: ObservableObject {
     // MARK: - Message Sending
 
     /// True during a voice call: replies are short and ready to be read aloud. A call
-    /// uses the fast model of the chat's AI and gives the chat its own model back at the end.
+    /// lets the server pick the model for each request and gives the chat its own model back at the end.
     private(set) var isInCall = false
     private var modelBeforeCall: String?
 
@@ -371,7 +373,7 @@ class ChatViewModel: ObservableObject {
         ResponseWatcher.shared.isMuted = true
         isInCall = true
         modelBeforeCall = activeModelID
-        useModel(ModelCatalog.shared.fastModel(for: activeModelID))
+        useModel(AIModel.autoID)
     }
 
     func callEnded() {
@@ -665,7 +667,8 @@ class ChatViewModel: ObservableObject {
                     turnId: turnID,
                     webSearchEnabled: false,
                     isMultimodal: streamModel.isMultimodal,
-                    isVoiceCall: isInCall
+                    isVoiceCall: isInCall,
+                    isTemporary: self.chats.first { $0.id == streamChatId }?.isTemporary == true
                 )
 
                 let chatQuery = try pending.map { try ResponseRecovery.replayQuery(from: $0.request) } ?? builtQuery
