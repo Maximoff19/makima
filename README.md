@@ -43,6 +43,7 @@ The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan
 
 - **Answers with the app closed:** the server keeps working and a notification brings the answer. Opening the app shows it finished, without replaying the process.
 - **Scheduled tasks:** "every day at 8, check my servers". The result arrives as a notification with its own chat.
+- **Deployments:** a notice when one starts and another when it is live.
 - **Server alerts:** a container goes down, a deployment fails, or the disk or memory fills up. The alert brings a diagnosis and a button to fix it.
 - **Calendar and Reminders:** ask for an event or a reminder and the app saves it on the iPhone. It only creates; it does not read, change or delete what is there.
 
@@ -82,7 +83,7 @@ sequenceDiagram
 
 | Mode | What needs your approval |
 | --- | --- |
-| Normal | Commands known to be dangerous: delete, restart, stop, deploy, firewall, access, databases |
+| Normal | Commands known to be dangerous: delete, restart, stop, firewall, access, databases. Deploying an app only sends a notice when it starts and when it ends |
 | Strict | Every change to the server or GitHub. Only looking is free |
 
 Strict mode is off by default. Turn it on in **Configuración → Seguridad**. Both modes protect from mistakes, not from an attacker: the agent has a shell.
