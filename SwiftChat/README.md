@@ -25,6 +25,7 @@ The SwiftUI app of [Makima](../README.md). It is a modified derivative of [Swift
 | `SwiftChat/Services/ResponseWatcher.swift` | Background downloads that end when an answer or a notice is ready |
 | `SwiftChat/Services/Inbox.swift` | Approvals, alerts and task results |
 | `SwiftChat/Services/PhoneCalendar.swift`, `Views/CalendarBlockView.swift` | Events and reminders from `calendar` blocks |
+| `SwiftChat/Views/PDFBlockView.swift` | PDFs from `pdf` blocks, opened with Quick Look |
 | `SwiftChat/Views/ApprovalCard.swift` | Approval request while the app is open |
 | `SwiftChat/Views/StrictModeToggle.swift` | Strict mode switch. The server keeps the value |
 | `SwiftChat/Services` | Calls, speech, transcription, history and response recovery |
@@ -41,6 +42,7 @@ flowchart TD
     Gateway --> VM --> Messages["MessageView"]
     Messages --> Charts["ChartBlockView"]
     Messages --> Card["CalendarBlockView"]
+    Messages --> PDF["PDFBlockView"]
     VM --> Calendar["PhoneCalendar<br>saves once"]
     Gateway -->|"app closed"| Watcher["ResponseWatcher"]
     Watcher -->|"answers"| VM

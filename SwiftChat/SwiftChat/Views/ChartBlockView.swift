@@ -8,21 +8,26 @@
 import Charts
 import SwiftUI
 
-/// Splits an answer into its text and the blocks the app draws: ```chart and ```calendar.
+/// Splits an answer into its text and the blocks the app draws: ```chart, ```calendar and ```pdf.
 enum ChartMarkdown {
     enum Part: Equatable {
         case text(String)
         case chart(json: String, closed: Bool)
         case calendar(json: String, closed: Bool)
+        case pdf(json: String, closed: Bool)
     }
 
     static func parts(of markdown: String) -> [Part] {
         var parts: [Part] = []
         var rest = Substring(markdown)
-        while let open = rest.range(of: "```(chart|calendar)", options: .regularExpression) {
-            let isChart = rest[open].hasSuffix("chart")
+        while let open = rest.range(of: "```(chart|calendar|pdf)", options: .regularExpression) {
+            let kind = rest[open].dropFirst(3)
             func block(_ json: Substring, closed: Bool) -> Part {
-                isChart ? .chart(json: String(json), closed: closed) : .calendar(json: String(json), closed: closed)
+                switch kind {
+                case "chart": .chart(json: String(json), closed: closed)
+                case "pdf": .pdf(json: String(json), closed: closed)
+                default: .calendar(json: String(json), closed: closed)
+                }
             }
             append(rest[..<open.lowerBound], to: &parts)
             let body = rest[open.upperBound...]
@@ -38,7 +43,7 @@ enum ChartMarkdown {
     }
 
     static func hasBlocks(_ markdown: String) -> Bool {
-        markdown.contains("```chart") || markdown.contains("```calendar")
+        markdown.contains("```chart") || markdown.contains("```calendar") || markdown.contains("```pdf")
     }
 
     /// While the answer streams as plain text, the JSON of a block must not show.
@@ -49,6 +54,7 @@ enum ChartMarkdown {
             case .text(let text): text
             case .chart: "Preparando gráfico…"
             case .calendar: "Preparando evento…"
+            case .pdf: "Preparando PDF…"
             }
         }.joined(separator: "\n\n")
     }
@@ -75,6 +81,8 @@ struct AnswerView: View {
                         ChartBlockView(json: json, closed: closed)
                     case .calendar(let json, let closed):
                         CalendarBlockView(json: json, closed: closed)
+                    case .pdf(let json, let closed):
+                        PDFBlockView(json: json, closed: closed)
                     }
                 }
             }

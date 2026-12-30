@@ -1009,6 +1009,8 @@ struct ChunkView: View, Equatable {
             } else {
                 if chunk.content.contains("```calendar") {
                     CalendarBlockView(json: "", closed: false)
+                } else if chunk.content.contains("```pdf") {
+                    PDFBlockView(json: "", closed: false)
                 } else {
                     ChartBlockView(json: "", closed: false)
                 }

@@ -32,6 +32,7 @@ The app is a **modified derivative of [SwiftChat](https://github.com/sachaservan
 - **Dictation:** transcribed on the iPhone, in Spanish and English.
 - **Models:** pick Claude, Codex or OpenCode in Settings. A chat stays with one engine and can switch between its models at any time. **Automático** lets the server pick a model for each message, by what you ask. Calls always use it.
 - **Charts:** line, area, bar and pie charts drawn by the app from the answer.
+- **PDFs:** the agent hands you a PDF from its workspace. Open it in the chat, then share or save it.
 - **Memory:** Engram keeps selected memories apart from the chat history. Every engine shares them, along with the latest messages of your other chats. Temporary chats stay out.
 
 <p align="center">
